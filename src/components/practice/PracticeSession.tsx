@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import { ArabicText, ChoiceButton, FeedbackBanner, ProgressBar } from "@/components/ui";
-import { VOCABULARY, type VocabEntry } from "@/lib/vocabulary";
-import { validateAnswer } from "@/lib/transliteration/engine";
+import { TOPICS, VOCABULARY, type VocabEntry } from "@/lib/vocabulary";
+import { normalizeAnswer, validateAnswer } from "@/lib/transliteration/engine";
 import { cn } from "@/lib/utils";
 type Mode = "pick" | "reverse" | "type";
 type Content = "words" | "phrases" | "both";
@@ -36,10 +36,14 @@ function shuffle<T>(items: T[]): T[] {
     }
     return copy;
 }
-function poolFor(content: Content): VocabEntry[] {
-    if (content === "both")
-        return VOCABULARY;
-    return VOCABULARY.filter((e) => e.kind === (content === "words" ? "word" : "phrase"));
+function topicsFor(content: Content) {
+    return TOPICS.filter((t) => poolFor(content, "all").some((e) => e.topic === t.id));
+}
+function poolFor(content: Content, topic: string): VocabEntry[] {
+    const byKind = content === "both"
+        ? VOCABULARY
+        : VOCABULARY.filter((e) => e.kind === (content === "words" ? "word" : "phrase"));
+    return topic === "all" ? byKind : byKind.filter((e) => e.topic === topic);
 }
 function lengthsFor(pool: VocabEntry[]): number[] {
     return [...[10, 20].filter((n) => n < pool.length), 0];
@@ -47,7 +51,9 @@ function lengthsFor(pool: VocabEntry[]): number[] {
 function buildQuestions(entries: VocabEntry[], modes: Mode[]): Question[] {
     return shuffle(entries).map((entry) => {
         const mode = modes[Math.floor(Math.random() * modes.length)];
-        const others = VOCABULARY.filter((e) => e.id !== entry.id && e.kind === entry.kind);
+        const others = VOCABULARY.filter((e) => e.id !== entry.id &&
+            e.kind === entry.kind &&
+            normalizeAnswer(e.latin) !== normalizeAnswer(entry.latin));
         const wrong = shuffle(others).slice(0, 3);
         const options = mode === "pick"
             ? shuffle([entry, ...wrong]).map((e) => e.meaning)
@@ -61,6 +67,7 @@ export function PracticeSession() {
     const [phase, setPhase] = useState<"setup" | "play" | "done">("setup");
     const [modes, setModes] = useState<Mode[]>(["pick", "reverse", "type"]);
     const [content, setContent] = useState<Content>("words");
+    const [topic, setTopic] = useState("all");
     const [length, setLength] = useState(10);
     const [questions, setQuestions] = useState<Question[]>([]);
     const [index, setIndex] = useState(0);
@@ -84,7 +91,8 @@ export function PracticeSession() {
         setPhase("play");
     }
     function startFresh() {
-        const pool = poolFor(content);
+        const active = topicsFor(content).some((t) => t.id === topic) ? topic : "all";
+        const pool = poolFor(content, active);
         const count = lengthsFor(pool).includes(length) && length !== 0 ? length : pool.length;
         start(shuffle(pool).slice(0, count));
     }
@@ -130,7 +138,9 @@ export function PracticeSession() {
         setAnswered(null);
     }
     if (phase === "setup") {
-        const pool = poolFor(content);
+        const topics = topicsFor(content);
+        const activeTopic = topics.some((t) => t.id === topic) ? topic : "all";
+        const pool = poolFor(content, activeTopic);
         const lengths = lengthsFor(pool);
         const activeLength = lengths.includes(length) ? length : 0;
         return (<div className="surface mt-6 rounded-3xl p-6">
@@ -142,6 +152,15 @@ export function PracticeSession() {
         <div className="mt-3 flex gap-2">
           {CONTENT.map((c) => (<ToggleButton key={c.value} active={content === c.value} onClick={() => setContent(c.value)}>
               {c.label}
+            </ToggleButton>))}
+        </div>
+        <h2 className="mt-6 font-semibold">Topic</h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <ToggleButton active={activeTopic === "all"} onClick={() => setTopic("all")}>
+            All
+          </ToggleButton>
+          {topics.map((t) => (<ToggleButton key={t.id} active={activeTopic === t.id} onClick={() => setTopic(t.id)}>
+              {t.label}
             </ToggleButton>))}
         </div>
         <h2 className="mt-6 font-semibold">Questions</h2>
