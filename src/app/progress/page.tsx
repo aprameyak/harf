@@ -2,9 +2,16 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
+import { ProgressBar } from "@/components/ui";
 import { masteryLabel, cn } from "@/lib/utils";
 import Link from "next/link";
 import { Flame, Trophy, Target, Zap } from "lucide-react";
+const KIND_LABELS: Record<string, string> = {
+    letter: "Letters",
+    letter_form: "Letter shapes",
+    diacritic: "Vowel marks",
+    reading_rule: "Reading rules",
+};
 export default async function ProgressPage({ searchParams, }: {
     searchParams: Promise<{
         letter?: string;
@@ -68,6 +75,26 @@ export default async function ProgressPage({ searchParams, }: {
     const lessonsCompleted = await prisma.userLessonProgress.count({
         where: { userId: user.id, status: "completed" },
     });
+    const accuracyByKind = Object.entries(KIND_LABELS)
+        .map(([kind, label]) => {
+        const rows = mastery.filter((m) => m.concept.kind === kind);
+        const correct = rows.reduce((sum, m) => sum + m.correctCount, 0);
+        const total = correct + rows.reduce((sum, m) => sum + m.incorrectCount, 0);
+        return { label, total, accuracy: total ? correct / total : 0 };
+    })
+        .filter((row) => row.total > 0);
+    const weakest = mastery
+        .map((m) => ({
+        id: m.id,
+        title: m.concept.title,
+        arabic: m.concept.arabic,
+        incorrect: m.incorrectCount,
+        total: m.correctCount + m.incorrectCount,
+        accuracy: m.correctCount / Math.max(1, m.correctCount + m.incorrectCount),
+    }))
+        .filter((m) => m.total >= 2 && m.incorrect > 0)
+        .sort((a, b) => a.accuracy - b.accuracy || b.incorrect - a.incorrect)
+        .slice(0, 5);
     const reviewDue = await prisma.reviewQueueItem.count({
         where: { userId: user.id, dueAt: { lte: new Date() } },
     });
@@ -100,6 +127,46 @@ export default async function ProgressPage({ searchParams, }: {
             Due review
           </div>
         </div>
+
+        {accuracyByKind.length > 0 && (<section className="mt-8">
+            <h2 className="font-semibold">Accuracy</h2>
+            <ul className="mt-3 space-y-3">
+              {accuracyByKind.map((row) => (<li key={row.label}>
+                  <div className="flex items-center justify-between text-sm">
+                    <span>{row.label}</span>
+                    <span className="font-semibold">
+                      {Math.round(row.accuracy * 100)}%
+                      <span className="ms-2 text-xs font-normal text-ink-muted">
+                        {row.total} answers
+                      </span>
+                    </span>
+                  </div>
+                  <div className="mt-1">
+                    <ProgressBar value={row.accuracy} label={`${row.label} accuracy`}/>
+                  </div>
+                </li>))}
+            </ul>
+          </section>)}
+
+        {weakest.length > 0 && (<section className="mt-8">
+            <h2 className="font-semibold">Needs work</h2>
+            <ul className="mt-3 space-y-2">
+              {weakest.map((item) => (<li key={item.id} className="flex items-center justify-between gap-3 rounded-2xl border border-black/5 bg-white px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    {item.arabic && (<span lang="ar" dir="rtl" className="arabic text-2xl">
+                        {item.arabic}
+                      </span>)}
+                    <span className="font-medium capitalize">{item.title.replace("_", " ")}</span>
+                  </div>
+                  <span className="text-sm text-ink-muted">
+                    {Math.round(item.accuracy * 100)}% of {item.total}
+                  </span>
+                </li>))}
+            </ul>
+            <Link href="/review" className="btn btn-secondary focus-ring mt-3 w-full">
+              Review weak skills
+            </Link>
+          </section>)}
 
         <section className="mt-8">
           <h2 className="font-semibold">Arabic alphabet</h2>
