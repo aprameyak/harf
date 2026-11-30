@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
+import { ThemePicker } from "@/components/theme-picker";
 import { ProgressBar } from "@/components/ui";
 import { masteryLabel, cn } from "@/lib/utils";
 import Link from "next/link";
@@ -235,6 +236,13 @@ export default async function ProgressPage({ searchParams, }: {
                 </li>))}
             </ul>
           </section>)}
+
+        <section className="mt-8">
+          <h2 className="font-semibold">Theme</h2>
+          <div className="mt-3">
+            <ThemePicker />
+          </div>
+        </section>
 
         <p className="mt-8 text-center text-xs text-ink-muted">
           {conceptsMastered} concepts mastered · Longest streak{" "}

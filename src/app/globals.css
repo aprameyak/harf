@@ -18,6 +18,45 @@
   --pattern: rgba(26, 107, 90, 0.04);
 }
 
+:root[data-theme="indigo"] {
+  --bg: #f3f4fb;
+  --teal: #4338ca;
+  --teal-deep: #312e81;
+  --teal-soft: #e0e7ff;
+  --ring: #4338ca;
+  --color-teal-100: #e0e7ff;
+  --color-teal-300: #a5b4fc;
+  --color-teal-600: #4f46e5;
+  --color-teal-800: #3730a3;
+  --color-teal-900: #312e81;
+}
+
+:root[data-theme="rose"] {
+  --bg: #fbf3f4;
+  --teal: #be3a56;
+  --teal-deep: #8f2640;
+  --teal-soft: #fbdfe5;
+  --ring: #be3a56;
+  --color-teal-100: #ffe4e6;
+  --color-teal-300: #fda4af;
+  --color-teal-600: #e11d48;
+  --color-teal-800: #9f1239;
+  --color-teal-900: #881337;
+}
+
+:root[data-theme="slate"] {
+  --bg: #f3f5f7;
+  --teal: #334155;
+  --teal-deep: #1e293b;
+  --teal-soft: #e2e8f0;
+  --ring: #334155;
+  --color-teal-100: #e2e8f0;
+  --color-teal-300: #94a3b8;
+  --color-teal-600: #475569;
+  --color-teal-800: #1e293b;
+  --color-teal-900: #0f172a;
+}
+
 @theme inline {
   --color-background: var(--bg);
   --color-foreground: var(--ink);
