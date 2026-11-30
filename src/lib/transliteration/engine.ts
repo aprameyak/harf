@@ -374,7 +374,8 @@ const DIACRITICS = new Set([
 ]);
 export function tokenize(arabic: string): Token[] {
     const tokens: Token[] = [];
-    for (const char of arabic) {
+    const canonical = arabic.replace(/([\u064B-\u0650])\u0651/g, "\u0651$1");
+    for (const char of canonical) {
         if (char === TATWEEL || char === " ")
             continue;
         if (SHORT_VOWELS[char]) {
@@ -423,77 +424,96 @@ export function tokenize(arabic: string): Token[] {
     }
     return tokens;
 }
-export function transliterate(arabic: string): string {
+function transliterateWord(arabic: string): string {
     const tokens = tokenize(arabic);
     let out = "";
     let i = 0;
+    let afterArticle = false;
+    const letterName = (token: Token | undefined) => token?.kind === "consonant" ? token.letter.name : undefined;
+    const longVowelAt = (vowel: string, carrier: Token | undefined, following: Token | undefined) => {
+        const name = letterName(carrier);
+        if (vowel === "a" && (name === "alif" || name === "alif_maqsurah"))
+            return "aa";
+        if (following?.kind === "vowel")
+            return null;
+        if (vowel === "u" && name === "waw")
+            return "uu";
+        if (vowel === "i" && name === "ya")
+            return "ii";
+        return null;
+    };
     while (i < tokens.length) {
         const t = tokens[i];
         if (t.kind === "consonant") {
             const next = tokens[i + 1];
             const after = tokens[i + 2];
+            const wasArticle = afterArticle;
+            afterArticle = false;
+            if (t.letter.name === "alif" && next?.kind === "vowel") {
+                out += next.latin;
+                i += 2;
+                continue;
+            }
+            if (t.letter.name === "alif" && letterName(next) === "lam") {
+                out += "a";
+                afterArticle = true;
+                i += 1;
+                continue;
+            }
+            if (wasArticle &&
+                t.letter.name === "lam" &&
+                next?.kind === "consonant" &&
+                after?.kind === "shadda") {
+                i += 1;
+                continue;
+            }
+            const base = t.letter.name === "taa_marbuta" ? "t" : simplifyLatin(t.latin);
             if (next?.kind === "shadda") {
                 const vowel = after?.kind === "vowel"
                     ? after.latin
                     : after?.kind === "tanween"
                         ? after.latin
                         : "";
-                const base = simplifyLatin(t.latin);
+                const carrier = after?.kind === "vowel" ? tokens[i + 3] : undefined;
+                const long = after?.kind === "vowel"
+                    ? longVowelAt(vowel, carrier, tokens[i + 4])
+                    : null;
+                if (long) {
+                    out += base + base + long;
+                    i += 4;
+                    continue;
+                }
                 out += base + base + vowel;
                 i += after?.kind === "vowel" || after?.kind === "tanween" ? 3 : 2;
                 continue;
             }
             if (next?.kind === "vowel") {
-                const third = tokens[i + 2];
-                if (next.latin === "a" &&
-                    third?.kind === "consonant" &&
-                    (third.letter.name === "alif" || third.letter.name === "alif_maqsurah")) {
-                    out += simplifyLatin(t.latin) + "aa";
+                const long = longVowelAt(next.latin, after, tokens[i + 3]);
+                if (long) {
+                    out += base + long;
                     i += 3;
                     continue;
                 }
-                if (next.latin === "u" &&
-                    third?.kind === "consonant" &&
-                    third.letter.name === "waw") {
-                    const fourth = tokens[i + 3];
-                    if (!fourth || fourth.kind !== "vowel") {
-                        out += simplifyLatin(t.latin) + "uu";
-                        i += 3;
-                        continue;
-                    }
-                }
-                if (next.latin === "i" &&
-                    third?.kind === "consonant" &&
-                    third.letter.name === "ya") {
-                    const fourth = tokens[i + 3];
-                    if (!fourth || fourth.kind !== "vowel") {
-                        out += simplifyLatin(t.latin) + "ii";
-                        i += 3;
-                        continue;
-                    }
-                }
-                out += simplifyLatin(t.latin) + next.latin;
+                out += base + next.latin;
                 i += 2;
                 continue;
             }
             if (next?.kind === "tanween") {
-                out += simplifyLatin(t.latin) + next.latin;
-                i += 2;
+                out += base + next.latin;
+                const skipsCarrier = next.latin === "an" && letterName(after) === "alif";
+                i += skipsCarrier ? 3 : 2;
                 continue;
             }
             if (next?.kind === "sukun") {
-                out += simplifyLatin(t.latin);
+                out += base;
                 i += 2;
                 continue;
             }
             if (t.letter.name === "alif") {
                 out += "aa";
             }
-            else if (t.letter.name === "taa_marbuta") {
-                out += "a";
-            }
-            else {
-                out += simplifyLatin(t.latin);
+            else if (t.letter.name !== "taa_marbuta") {
+                out += base;
             }
             i += 1;
             continue;
@@ -511,6 +531,13 @@ export function transliterate(arabic: string): string {
         i += 1;
     }
     return out;
+}
+export function transliterate(arabic: string): string {
+    return arabic
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(transliterateWord)
+        .join(" ");
 }
 function simplifyLatin(latin: string): string {
     const map: Record<string, string> = {
