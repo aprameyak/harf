@@ -14,6 +14,7 @@ export const config = {
         "/lesson/:path*",
         "/progress/:path*",
         "/review/:path*",
+        "/practice/:path*",
         "/onboarding/:path*",
         "/admin/:path*",
     ],
