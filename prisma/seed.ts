@@ -1,10 +1,12 @@
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { LETTERS } from "../src/lib/transliteration/engine";
-import { UNITS } from "./curriculum";
+import { UNITS as SCRIPT_UNITS } from "./curriculum";
+import { buildCourse } from "./everyday";
 import type { ExInput } from "./seed-types";
 
 const prisma = new PrismaClient();
+const UNITS = buildCourse(SCRIPT_UNITS);
 
 async function ensureConcept(data: {
   key: string;

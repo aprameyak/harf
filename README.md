@@ -2,6 +2,8 @@
 
 Read Arabic script into Latin-letter sounds.
 
+The path starts with everyday words and phrases learned by meaning (greetings, numbers, family, food, questions, verbs, days, places) and brings in the script lesson by lesson. Practice drills the same vocabulary by topic.
+
 ## Setup
 
 ```bash
@@ -23,6 +25,7 @@ Seed admin (local): `admin@harf.app` / `harf1234`
 | `npm run db:seed` | Seed curriculum |
 | `npm run db:reset` | Wipe + re-seed |
 | `npm run test:engine` | Transliteration tests |
+| `npm run test:vocabulary` | Vocabulary and generated lesson checks |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | ESLint |
 
