@@ -222,6 +222,14 @@ export async function startLesson(lessonId: string) {
     if (!session?.user?.id)
         throw new Error("Unauthorized");
     await assertLessonPlayable(session.user.id, lessonId);
+    const existing = await prisma.userLessonProgress.findUnique({
+        where: {
+            userId_lessonId: { userId: session.user.id, lessonId },
+        },
+        select: { status: true },
+    });
+    if (existing?.status === "completed")
+        return;
     await prisma.userLessonProgress.upsert({
         where: {
             userId_lessonId: { userId: session.user.id, lessonId },
