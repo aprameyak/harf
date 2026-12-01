@@ -649,7 +649,7 @@ export const UNITS: UnitDef[] = [
       {
         slug: "unvowelled-familiar",
         title: "Familiar Words Unvowelled",
-        description: "Only words you've already decoded with vowels.",
+        description: "Familiar words with the vowels left out.",
         xpReward: 30,
         estimatedMin: 6,
         exercises: [

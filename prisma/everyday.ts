@@ -60,7 +60,12 @@ function distractors(entry: VocabEntry, pool: VocabEntry[], key: (e: VocabEntry)
 function introText(entry: VocabEntry): string {
   const line = `${entry.latin} means "${entry.meaning}".`;
   const note = entry.note ?? (MASCULINE_TOPICS.has(entry.topic) ? "This is the masculine form." : undefined);
-  return note ? `${line}\n${note}` : line;
+  const marks: string[] = [];
+  if (entry.latin.includes("ʿ") && !note?.includes("ʿ"))
+    marks.push("ʿ is a deep sound from the throat. You can type it as 3 or leave it out.");
+  if (entry.latin.includes("ʾ") && !note?.includes("ʾ"))
+    marks.push("ʾ is a brief catch in the throat. You can skip it when typing.");
+  return [line, note, ...marks].filter(Boolean).join("\n");
 }
 
 function buildLesson(plan: LessonPlan, unitPool: VocabEntry[]): LessonDef {
