@@ -323,6 +323,9 @@ export const LETTERS: LetterMapping[] = [
     },
 ];
 const byIsolated = new Map(LETTERS.map((l) => [l.isolated, l]));
+const hamzaLetter = LETTERS.find((l) => l.name === "hamza") as LetterMapping;
+const HAMZA_SEATS = new Set(["أ", "إ", "ؤ", "ئ"]);
+const MADDA = "آ";
 export function normalizeAnswer(input: string): string {
     return input
         .trim()
@@ -346,6 +349,7 @@ export type Token = {
     char: string;
     letter: LetterMapping;
     latin: string;
+    madda?: boolean;
 } | {
     kind: "vowel";
     char: string;
@@ -394,6 +398,16 @@ export function tokenize(arabic: string): Token[] {
             tokens.push({ kind: "shadda", char });
             continue;
         }
+        if (HAMZA_SEATS.has(char) || char === MADDA) {
+            tokens.push({
+                kind: "consonant",
+                char,
+                letter: hamzaLetter,
+                latin: hamzaLetter.latin,
+                madda: char === MADDA,
+            });
+            continue;
+        }
         const letter = byIsolated.get(char);
         if (letter) {
             tokens.push({
@@ -434,7 +448,7 @@ function transliterateWord(arabic: string): string {
         const name = letterName(carrier);
         if (vowel === "a" && (name === "alif" || name === "alif_maqsurah"))
             return "aa";
-        if (following?.kind === "vowel")
+        if (following?.kind === "vowel" || following?.kind === "shadda")
             return null;
         if (vowel === "u" && name === "waw")
             return "uu";
@@ -449,6 +463,11 @@ function transliterateWord(arabic: string): string {
             const after = tokens[i + 2];
             const wasArticle = afterArticle;
             afterArticle = false;
+            if (t.madda) {
+                out += (out === "" ? "" : "ʾ") + "aa";
+                i += 1;
+                continue;
+            }
             if (t.letter.name === "alif" && next?.kind === "vowel") {
                 out += next.latin;
                 i += 2;
@@ -467,7 +486,11 @@ function transliterateWord(arabic: string): string {
                 i += 1;
                 continue;
             }
-            const base = t.letter.name === "taa_marbuta" ? "t" : simplifyLatin(t.latin);
+            const base = t.letter.name === "taa_marbuta"
+                ? "t"
+                : t.letter.name === "hamza"
+                    ? (out === "" ? "" : "ʾ")
+                    : simplifyLatin(t.latin);
             if (next?.kind === "shadda") {
                 const vowel = after?.kind === "vowel"
                     ? after.latin
