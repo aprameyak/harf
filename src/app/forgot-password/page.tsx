@@ -8,12 +8,19 @@ export default function ForgotPasswordPage() {
     const [done, setDone] = useState(false);
     const [devToken, setDevToken] = useState<string | undefined>();
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
     async function onSubmit(e: FormEvent) {
         e.preventDefault();
         setLoading(true);
-        const res = await requestPasswordReset(email);
-        setDevToken(res.devToken);
-        setDone(true);
+        setError("");
+        try {
+            const res = await requestPasswordReset(email);
+            setDevToken(res.devToken);
+            setDone(true);
+        }
+        catch {
+            setError("Something went wrong. Try again in a minute.");
+        }
         setLoading(false);
     }
     return (<div className="mx-auto flex min-h-[100dvh] max-w-md flex-col justify-center px-4">
@@ -24,6 +31,9 @@ export default function ForgotPasswordPage() {
             Email
             <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="focus-ring rounded-xl border border-black/10 bg-white px-3 py-3"/>
           </label>
+          {error && (<p className="text-sm text-error" role="alert">
+              {error}
+            </p>)}
           <button type="submit" className="btn btn-primary" disabled={loading}>
             Send reset link
           </button>
