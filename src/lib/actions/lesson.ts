@@ -2,7 +2,7 @@
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { applyExerciseResult, completeLesson, trackEvent, ensurePathUnlocked, assertLessonPlayable, } from "@/lib/learning";
-import { sameAnswer, validateAnswer } from "@/lib/transliteration/engine";
+import { reviewLabel, sameAnswer, validateAnswer } from "@/lib/transliteration/engine";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { headers } from "next/headers";
@@ -80,7 +80,7 @@ async function gradeReviewAnswer(userId: string, exerciseId: string, answer: str
     if (!due && !(mastery && mastery.mastery < 0.8 && mastery.incorrectCount > 0)) {
         throw new Error("Concept not due for review");
     }
-    const accepted = [concept.latin];
+    const accepted = [concept.latin, reviewLabel(concept.latin)];
     const correct = accepted.some((a) => sameAnswer(a, answer));
     const existing = mastery;
     const nextMastery = Math.min(1, Math.max(0, (existing?.mastery ?? 0) + (correct ? 0.12 : -0.15)));

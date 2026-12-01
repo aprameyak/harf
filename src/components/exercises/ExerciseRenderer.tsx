@@ -2,7 +2,7 @@
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { ArabicText, ChoiceButton, FeedbackBanner } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { normalizeAnswer, validateAnswer } from "@/lib/transliteration/engine";
+import { sameAnswer, validateAnswer } from "@/lib/transliteration/engine";
 export type ExerciseDTO = {
     id: string;
     type: string;
@@ -34,8 +34,7 @@ function gradeTyped(exercise: ExerciseDTO, answer: string) {
     return validateAnswer(exercise.promptArabic, answer, exercise.correctAnswers);
 }
 function isAccepted(answer: string, accepted: string[]) {
-    const n = normalizeAnswer(answer);
-    return accepted.some((a) => normalizeAnswer(a) === n);
+    return accepted.some((a) => sameAnswer(a, answer));
 }
 export function ExerciseRenderer({ exercise, onResult, }: {
     exercise: ExerciseDTO;

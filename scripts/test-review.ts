@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { acceptedSounds, sameAnswer } from "../src/lib/transliteration/engine";
+import { acceptedSounds, reviewLabel, sameAnswer } from "../src/lib/transliteration/engine";
 import { pickDistractors } from "../src/lib/review";
 
 const prisma = new PrismaClient();
@@ -34,8 +34,20 @@ async function main() {
             for (const value of accepted)
                 check(!sameAnswer(value, distractor), `${concept.key}: distractor ${JSON.stringify(distractor)} matches accepted ${JSON.stringify(value)}`);
         }
+        const label = reviewLabel(latin);
+        check(!/[ṣḍṭẓḥāīū]/.test(label), `${concept.key}: label ${JSON.stringify(label)} shows romanization no lesson teaches`);
+        check(sameAnswer(label, label) && sameAnswer(latin, latin), `${concept.key}: label does not match itself`);
         for (let draw = 0; draw < 25; draw++) {
-            for (const distractor of pickDistractors(latin, concept.kind, pool, accepted)) {
+            const options = pickDistractors(latin, concept.kind, pool, accepted);
+            check(options.every((option) => !/[ṣḍṭẓḥāīū]/.test(option)), `${concept.key}: distractor shows untaught romanization`);
+            const shown = [label, ...options];
+            check(new Set(shown.map((option) => option.trim().toLowerCase())).size === 4, `${concept.key}: draw ${draw} shows the same option twice`);
+            for (let a = 0; a < shown.length; a++) {
+                for (let b = a + 1; b < shown.length; b++)
+                    check(!sameAnswer(shown[a], shown[b]), `${concept.key}: draw ${draw} options ${JSON.stringify(shown[a])} and ${JSON.stringify(shown[b])} are the same to the screen`);
+            }
+            check(options.every((option) => !sameAnswer(label, option)), `${concept.key}: draw ${draw} screen would mark a distractor correct`);
+            for (const distractor of options) {
                 for (const value of accepted)
                     check(!sameAnswer(value, distractor), `${concept.key}: draw ${draw} distractor ${JSON.stringify(distractor)} matches accepted ${JSON.stringify(value)}`);
             }

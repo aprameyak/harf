@@ -608,6 +608,17 @@ export function acceptedSounds(arabic: string | null | undefined, latin: string)
     const letter = arabic ? LETTERS.find((item) => [item.isolated, item.initial, item.medial, item.final].includes(arabic)) : undefined;
     return letter ? [letter.latin, ...(letter.alts ?? []), latin] : [latin];
 }
+const REVIEW_LABELS: Record<string, string> = {
+    "ā": "aa",
+    "ḥ": "h (deep)",
+    "ṣ": "s (heavy)",
+    "ḍ": "d (heavy)",
+    "ṭ": "t (heavy)",
+    "ẓ": "dh (heavy)",
+};
+export function reviewLabel(latin: string): string {
+    return REVIEW_LABELS[latin] ?? latin;
+}
 export function sameAnswer(expected: string, given: string): boolean {
     const a = expected.trim().toLowerCase();
     const b = given.trim().toLowerCase();
@@ -690,7 +701,7 @@ export function validateAnswer(arabic: string | null | undefined, userAnswer: st
         normalizedUser,
         normalizedExpected: uniqueExpected,
     };
-    if (!correct && normalizedUser) {
+    if (!correct && normalizedUser && !acceptedAnswers.some((value) => /[ʿʾ3]/.test(value))) {
         const folds: [boolean, boolean][] = [[true, true], [true, false], [false, true], [false, false]];
         const shortOfLength = folds.some(([spaces, marks]) => {
             const typed = fold(userAnswer, spaces, marks);

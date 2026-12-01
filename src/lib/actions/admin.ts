@@ -5,7 +5,7 @@ import { REVIEW_SESSION_SIZE, claimReviewReward, getReviewConcepts, trackEvent }
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { pickDistractors } from "@/lib/review";
-import { acceptedSounds } from "@/lib/transliteration/engine";
+import { acceptedSounds, reviewLabel } from "@/lib/transliteration/engine";
 async function requireAdmin() {
     const session = await getSession();
     if (!session?.user?.id)
@@ -197,9 +197,9 @@ export async function generateReviewSession() {
                 type: "arabic_to_latin_mc",
                 promptArabic: c.arabic,
                 promptText: "What sound?",
-                correctAnswers: [c.latin],
+                correctAnswers: [reviewLabel(c.latin)],
                 distractors: pickDistractors(c.latin, c.kind, pool, acceptedSounds(c.arabic, c.latin)),
-                explanation: `${c.arabic} = ${c.latin}`,
+                explanation: `${c.arabic} = ${reviewLabel(c.latin)}`,
                 conceptIds: [c.id],
                 ephemeral: true,
             },

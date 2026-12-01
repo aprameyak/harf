@@ -1,7 +1,8 @@
-import { sameAnswer } from "@/lib/transliteration/engine";
+import { normalizeAnswer, reviewLabel, sameAnswer } from "@/lib/transliteration/engine";
 const FALLBACK_SOUNDS = ["b", "t", "m", "n", "k", "l", "s", "sh", "th"];
 export function pickDistractors(answer: string, kind: string, pool: { latin: string; kind: string }[], accepted: string[] = []): string[] {
-    const taken = (sound: string) => sameAnswer(answer, sound) || accepted.some((value) => sameAnswer(value, sound));
+    const blocked = [answer, ...accepted];
+    const taken = (sound: string) => blocked.some((value) => sameAnswer(value, sound) || normalizeAnswer(value) === normalizeAnswer(sound));
     const seen = new Set<string>();
     const ranked = pool
         .filter((item) => !taken(item.latin))
@@ -25,5 +26,5 @@ export function pickDistractors(answer: string, kind: string, pool: { latin: str
         if (!taken(sound) && !chosen.includes(sound))
             chosen.push(sound);
     }
-    return chosen;
+    return chosen.map(reviewLabel);
 }

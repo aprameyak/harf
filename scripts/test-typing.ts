@@ -31,7 +31,10 @@ for (const entry of VOCABULARY) {
         shortened += 1;
         const result = validateAnswer(entry.arabic, short, accepted);
         check(!result.correct, `${entry.id}: accepts the shortened spelling "${short}"`);
-        check(result.hint === LONG_VOWEL_HINT, `${entry.id}: no long vowel hint for "${short}"`);
+        if (accepted.some((value) => /[ʿʾ3]/.test(value)))
+            check(result.hint === undefined, `${entry.id}: hint shown for a word whose long vowels come from a dropped ʿ or ʾ`);
+        else
+            check(result.hint === LONG_VOWEL_HINT, `${entry.id}: no long vowel hint for "${short}"`);
     }
 }
 
