@@ -3,7 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { z } from "zod";
-import { allow, clientIp, fingerprint, release, reserve } from "@/lib/rate-limit";
+import { allow, clearFailures, clientIp, failureCount, failureDelayMs, recordFailure, release, reserve, sourceKey } from "@/lib/rate-limit";
 const authSecret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET ?? "";
 if (process.env.NODE_ENV === "production" &&
     process.env.NEXT_PHASE !== "phase-production-build" &&
@@ -60,20 +60,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                     ? [
                         { key: `login:${ip}:${email}`, limit: 8, windowMs },
                         { key: `login:ip:${ip}`, limit: 40, windowMs },
-                        { key: `login:email:${email}`, limit: 100, windowMs },
                     ]
-                    : [{ key: `login:email:${email}`, limit: 30, windowMs }]);
+                    : []);
                 if (!reservation)
                     return null;
+                const failKey = `login:fail:${email}`;
+                const delay = failureDelayMs(failureCount(failKey, windowMs));
+                if (delay > 0)
+                    await new Promise((resolve) => setTimeout(resolve, delay));
                 const user = await prisma.user.findUnique({
                     where: { email },
                 });
-                if (!user?.passwordHash)
+                if (!user?.passwordHash) {
+                    recordFailure(failKey, windowMs);
                     return null;
+                }
                 const valid = await compare(parsed.data.password, user.passwordHash);
-                if (!valid)
+                if (!valid) {
+                    recordFailure(failKey, windowMs);
                     return null;
+                }
                 release(reservation);
+                clearFailures(failKey);
                 return {
                     id: user.id,
                     email: user.email,
@@ -88,17 +96,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             name: "Guest",
             credentials: {},
             async authorize(_credentials, request) {
-                const ip = clientIp(request.headers);
-                const permitted = ip
-                    ? allow(`guest:${ip}`, 20, 60_000)
-                    : allow(`guest:fp:${fingerprint(request.headers)}`, 20, 60_000) && allow("guest:all", 3000, 60_000);
+                const source = sourceKey(request.headers);
+                const hourlyCap = Math.max(1, Number(process.env.GUEST_HOURLY_CAP) || 2000);
+                const permitted = allow(`guest:${source.key}`, 20, 60_000) && allow("guest:hour", hourlyCap, 60 * 60_000);
                 if (!permitted)
                     return null;
+                const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
                 const staleBefore = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
                 await prisma.user.deleteMany({
                     where: {
                         isGuest: true,
-                        updatedAt: { lt: staleBefore },
+                        OR: [
+                            { updatedAt: { lt: staleBefore } },
+                            { updatedAt: { lt: dayAgo }, lessonProgress: { none: {} } },
+                        ],
                     },
                 });
                 const guest = await prisma.user.create({

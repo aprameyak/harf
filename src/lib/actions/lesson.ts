@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { headers } from "next/headers";
 import { Prisma } from "@prisma/client";
-import { allow, clientIp, fingerprint } from "@/lib/rate-limit";
+import { allow, sourceKey } from "@/lib/rate-limit";
 function parseJsonArray(value: string | null | undefined): string[] {
     if (!value)
         return [];
@@ -336,11 +336,8 @@ export async function registerUser(opts: {
     const parsed = credentialsSchema.safeParse(opts);
     if (!parsed.success)
         return { ok: false, error: "Enter a valid email and a password of at least 6 characters" };
-    const headerList = await headers();
-    const ip = clientIp(headerList);
-    const permitted = ip
-        ? allow(`register:${ip}`, 20, 60 * 60_000)
-        : allow(`register:fp:${fingerprint(headerList)}`, 10, 60 * 60_000) && allow("register:all", 2000, 60 * 60_000);
+    const source = sourceKey(await headers());
+    const permitted = allow(`register:${source.key}`, source.known ? 20 : 10, 60 * 60_000) && (source.known || allow("register:all", 2000, 60 * 60_000));
     if (!permitted)
         return { ok: false, error: "Too many attempts. Try again later." };
     const { hash } = await import("bcryptjs");
@@ -373,9 +370,11 @@ export async function requestPasswordReset(email: string) {
     if (!parsed.success)
         return { ok: true };
     const normalized = parsed.data.toLowerCase().trim();
-    const ip = clientIp(await headers());
-    if ((ip && !allow(`reset:${ip}`, 10, 60 * 60_000)) ||
-        !allow(`reset:${normalized}`, 3, 60 * 60_000))
+    const source = sourceKey(await headers());
+    if (!allow(`reset:src:${source.key}`, 10, 60 * 60_000) ||
+        !allow(`reset:${source.key}:${normalized}`, 3, 60 * 60_000) ||
+        !allow(`reset:email:${normalized}`, 30, 60 * 60_000) ||
+        (!source.known && !allow("reset:all", 2000, 60 * 60_000)))
         return { ok: true };
     const user = await prisma.user.findUnique({
         where: { email: normalized },
@@ -399,11 +398,8 @@ export async function resetPassword(token: string, password: string): Promise<{ 
         .safeParse({ token, password });
     if (!input.success)
         return { ok: false, error: "Use a password of at least 6 characters" };
-    const headerList = await headers();
-    const ip = clientIp(headerList);
-    const permitted = ip
-        ? allow(`reset-use:${ip}`, 20, 60 * 60_000)
-        : allow(`reset-use:fp:${fingerprint(headerList)}`, 10, 60 * 60_000) && allow("reset-use:all", 2000, 60 * 60_000);
+    const source = sourceKey(await headers());
+    const permitted = allow(`reset-use:${source.key}`, source.known ? 20 : 10, 60 * 60_000) && (source.known || allow("reset-use:all", 2000, 60 * 60_000));
     if (!permitted)
         return { ok: false, error: "Too many attempts. Try again later." };
     const passwordHash = await hash(input.data.password, 10);

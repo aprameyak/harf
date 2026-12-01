@@ -29,6 +29,9 @@ The seed prints a local admin login (`admin@harf.app` with a random password, or
 | `npm run test:engine` | Transliteration tests |
 | `npm run test:vocabulary` | Vocabulary and generated lesson checks |
 | `npm run test:review` | Review grading checks against a seeded database |
+| `npm run test:limits` | Rate limiter checks |
+| `npm run test:redirect` | Login redirect sanitizer checks |
+| `npm run test:smoke` | Starts the built app and checks protected routes redirect to login |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | ESLint |
 
@@ -42,7 +45,7 @@ Password reset has no email sender configured, so reset links only work in devel
 
 Streaks and daily XP use UTC days.
 
-Sign-up, password reset, failed sign-ins and guest sign-in are rate limited in memory per server instance. Client addresses are only read from headers you declare trustworthy: set `TRUST_CLOUDFLARE=1` behind Cloudflare to use `cf-connecting-ip`, or set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the app to use the entry in `X-Forwarded-For` that sits that many places from the right. When `TRUSTED_PROXY_HOPS` is blank it defaults to 1 on Vercel, Render, Fly, Railway and Netlify and to 0 elsewhere. With no client address, a production start logs a warning. Login is then limited per email only, and sign-up and guest sign-in are limited per browser fingerprint plus a global cap. Limiter entries expire on their own. If the table of 50,000 keys is ever full, requests with a new key are refused until old entries expire, and existing lockouts are never evicted.
+Sign-up, password reset, failed sign-ins and guest sign-in are rate limited in memory, separately in each server instance, so on serverless hosts every instance keeps its own counts. Client addresses are only read from headers you declare trustworthy: set `TRUST_CLOUDFLARE=1` behind Cloudflare to use `cf-connecting-ip`, or set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the app to use the entry in `X-Forwarded-For` that sits that many places from the right. When `TRUSTED_PROXY_HOPS` is blank it defaults to 1 on Vercel, Render, Fly, Railway and Netlify and to 0 elsewhere. With a known address, a login is limited per address and email (8) and per address (40 failed attempts per 15 minutes). With no known address, a production start logs a warning. Logins are then slowed after repeated failures for the same email, which never rejects a correct password, and sign-up, reset and guest sign-in are limited per browser, using a random id cookie set on the login and sign-up pages, or per user agent when there is no cookie. Guest creation also has a global hourly cap (`GUEST_HOURLY_CAP`, default 2000). When the table of 50,000 keys is full, expired and then the least recently used unlocked entries are dropped, and no request is refused just because the table is full. Guests without progress are deleted after a day, and guests with progress after 31 days. Sessions are signed tokens, so a password reset does not sign out other devices.
 
 `AUTH_SECRET` must be set to a long random value before deploying. In production the app refuses to start auth with a missing, short or placeholder secret.
 

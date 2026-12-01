@@ -1,14 +1,30 @@
-type Entry = { times: number[]; windowMs: number };
+type Entry = { times: number[]; windowMs: number; limit: number };
 export type Reservation = { slots: { key: string; at: number }[] };
 
 export const MAX_KEYS = 50000;
+export const CLIENT_ID_COOKIE = "harf_cid";
 const MAX_KEY_LENGTH = 300;
 const PRUNE_INTERVAL_MS = 60_000;
-const buckets = new Map<string, Entry>();
+const EVICT_BATCH = 1000;
+const globalState = globalThis as unknown as { __harfLimiter?: Map<string, Entry> };
+const buckets: Map<string, Entry> = (globalState.__harfLimiter ??= new Map<string, Entry>());
 let lastPrune = 0;
 
 function cap(key: string): string {
     return key.length > MAX_KEY_LENGTH ? key.slice(0, MAX_KEY_LENGTH) : key;
+}
+
+function recent(key: string, windowMs: number, now: number): number[] {
+    return (buckets.get(key)?.times ?? []).filter((t) => now - t < windowMs);
+}
+
+function locked(entry: Entry, now: number): boolean {
+    let count = 0;
+    for (const t of entry.times) {
+        if (now - t < entry.windowMs)
+            count++;
+    }
+    return count >= entry.limit;
 }
 
 function prune(now: number) {
@@ -23,32 +39,44 @@ function prune(now: number) {
     }
 }
 
-function tableFull(key: string): boolean {
-    return !buckets.has(key) && buckets.size >= MAX_KEYS;
+function makeRoom(now: number) {
+    if (buckets.size < MAX_KEYS)
+        return;
+    let removed = 0;
+    for (const [key, entry] of buckets) {
+        if (!locked(entry, now)) {
+            buckets.delete(key);
+            if (++removed >= EVICT_BATCH)
+                return;
+        }
+    }
+    if (removed > 0)
+        return;
+    for (const key of buckets.keys()) {
+        buckets.delete(key);
+        if (++removed >= EVICT_BATCH)
+            return;
+    }
 }
 
-function recent(key: string, windowMs: number, now: number): number[] {
-    return (buckets.get(key)?.times ?? []).filter((t) => now - t < windowMs);
-}
-
-function store(key: string, times: number[], windowMs: number) {
+function store(key: string, times: number[], windowMs: number, limit: number, now: number) {
+    if (!buckets.has(key))
+        makeRoom(now);
     buckets.delete(key);
-    buckets.set(key, { times, windowMs });
+    buckets.set(key, { times, windowMs, limit });
 }
 
 export function allow(rawKey: string, limit: number, windowMs: number): boolean {
     const key = cap(rawKey);
     const now = Date.now();
     prune(now);
-    if (tableFull(key))
-        return false;
     const times = recent(key, windowMs, now);
     if (times.length >= limit) {
-        store(key, times, windowMs);
+        store(key, times, windowMs, limit, now);
         return false;
     }
     times.push(now);
-    store(key, times, windowMs);
+    store(key, times, windowMs, limit, now);
     return true;
 }
 
@@ -57,13 +85,13 @@ export function reserve(specs: { key: string; limit: number; windowMs: number }[
     prune(now);
     const keyed = specs.map((spec) => ({ ...spec, key: cap(spec.key) }));
     for (const spec of keyed) {
-        if (tableFull(spec.key) || recent(spec.key, spec.windowMs, now).length >= spec.limit)
+        if (recent(spec.key, spec.windowMs, now).length >= spec.limit)
             return null;
     }
     for (const spec of keyed) {
         const times = recent(spec.key, spec.windowMs, now);
         times.push(now);
-        store(spec.key, times, spec.windowMs);
+        store(spec.key, times, spec.windowMs, spec.limit, now);
     }
     return { slots: keyed.map((spec) => ({ key: spec.key, at: now })) };
 }
@@ -77,6 +105,27 @@ export function release(reservation: Reservation) {
         if (index >= 0)
             entry.times.splice(index, 1);
     }
+}
+
+export function failureCount(rawKey: string, windowMs: number): number {
+    return recent(cap(rawKey), windowMs, Date.now()).length;
+}
+
+export function recordFailure(rawKey: string, windowMs: number) {
+    const key = cap(rawKey);
+    const now = Date.now();
+    prune(now);
+    const times = recent(key, windowMs, now);
+    times.push(now);
+    store(key, times, windowMs, Number.POSITIVE_INFINITY, now);
+}
+
+export function clearFailures(rawKey: string) {
+    buckets.delete(cap(rawKey));
+}
+
+export function failureDelayMs(failures: number): number {
+    return failures <= 5 ? 0 : Math.min(3000, (failures - 5) * 250);
 }
 
 const PLATFORM_VARS = ["VERCEL", "RENDER", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT", "NETLIFY"];
@@ -127,4 +176,26 @@ function fnv1a(input: string, seed: number): string {
 export function fingerprint(headers: Headers): string {
     const raw = `${headers.get("user-agent") ?? ""}|${headers.get("accept-language") ?? ""}`;
     return [2166136261, 3339675911, 1013904223, 2654435761].map((seed) => fnv1a(raw, seed)).join("");
+}
+
+export function cookieId(headers: Headers): string | null {
+    const raw = headers.get("cookie") ?? "";
+    for (const part of raw.split(";")) {
+        const [name, ...rest] = part.trim().split("=");
+        if (name === CLIENT_ID_COOKIE) {
+            const value = rest.join("=");
+            return /^[0-9a-f-]{36}$/.test(value) ? value : null;
+        }
+    }
+    return null;
+}
+
+export function sourceKey(headers: Headers): { key: string; known: boolean } {
+    const ip = clientIp(headers);
+    if (ip)
+        return { key: `ip:${ip}`, known: true };
+    const id = cookieId(headers);
+    if (id)
+        return { key: `cid:${id}`, known: false };
+    return { key: `fp:${fingerprint(headers)}`, known: false };
 }

@@ -1,4 +1,4 @@
-import { MAX_KEYS, allow, clientIp, fingerprint, release, reserve } from "../src/lib/rate-limit";
+import { MAX_KEYS, allow, clearFailures, clientIp, cookieId, failureCount, failureDelayMs, fingerprint, recordFailure, release, reserve, sourceKey } from "../src/lib/rate-limit";
 
 let failures = 0;
 
@@ -96,18 +96,56 @@ let clock = realNow();
 Date.now = () => clock;
 for (let i = 0; i < MAX_KEYS; i++)
     allow(`fill:${i}`, 5, 60_000);
-check(!allow("fill:new-key", 5, 60_000), "a new key is refused while the table is full");
-check(reserve([{ key: "fill:another-new-key", limit: 5, windowMs: 60_000 }]) === null, "a new reservation is refused while the table is full");
-let existingBlocked = false;
-for (let i = 0; i < 10; i++) {
-    if (!allow("fill:1", 5, 60_000))
-        existingBlocked = true;
-}
-check(existingBlocked, "an existing lockout is never evicted to make room");
-check(!allow("fill:1", 5, 60_000), "the locked key is still locked after the table filled");
+for (let i = 0; i < 10; i++)
+    allow("fill:locked", 5, 60_000);
+check(!allow("fill:locked", 5, 60_000), "the locked key is locked");
+check(allow("fill:new-key", 5, 60_000), "a new key is accepted when the table is full");
+check(reserve([{ key: "fill:another-new-key", limit: 5, windowMs: 60_000 }]) !== null, "a new reservation is accepted when the table is full");
+for (let i = 0; i < 3 * MAX_KEYS; i++)
+    allow(`flood:${i}`, 5, 60_000);
+check(!allow("fill:locked", 5, 60_000), "an existing lockout survives a flood of new keys");
+const spec = (email: string) => [{ key: `login:${email}`, limit: 2, windowMs: 60_000 }];
+check(reserve(spec("victim")) !== null && reserve(spec("victim")) !== null, "two login slots for the victim");
+for (let i = 0; i < 2 * MAX_KEYS; i++)
+    reserve(spec(`random-${i}`));
+check(reserve(spec("victim")) === null, "the victim lockout for an exhausted key is not wiped by random keys");
+check(reserve(spec("someone-else")) !== null, "other users can still reserve a login slot");
 clock += 2 * 60_000;
-check(allow("fill:new-key", 5, 60_000), "new keys are accepted again once entries expire");
+check(allow("fill:new-key", 5, 60_000), "keys are accepted after entries expire");
 Date.now = realNow;
+
+clearFailures("login:fail:a@example.com");
+check(failureDelayMs(0) === 0 && failureDelayMs(5) === 0, "no delay for the first five failures");
+check(failureDelayMs(8) === 750 && failureDelayMs(500) === 3000, "the delay grows and is capped");
+for (let i = 0; i < 40; i++)
+    recordFailure("login:fail:a@example.com", 60_000);
+check(failureCount("login:fail:a@example.com", 60_000) === 40, "failures are counted");
+check(failureCount("login:fail:b@example.com", 60_000) === 0, "failures are counted per key");
+clearFailures("login:fail:a@example.com");
+check(failureCount("login:fail:a@example.com", 60_000) === 0, "a success clears the failures");
+
+const withCookie = headersOf({ "user-agent": "same", "accept-language": "en", cookie: "x=1; harf_cid=123e4567-e89b-12d3-a456-426614174000; y=2" });
+const otherCookie = headersOf({ "user-agent": "same", "accept-language": "en", cookie: "harf_cid=123e4567-e89b-12d3-a456-426614174111" });
+const noCookie = headersOf({ "user-agent": "same", "accept-language": "en" });
+const badCookie = headersOf({ "user-agent": "same", "accept-language": "en", cookie: "harf_cid=not-an-id" });
+withEnv({}, () => {
+    check(cookieId(withCookie) === "123e4567-e89b-12d3-a456-426614174000", "the client id is read from the cookie");
+    check(cookieId(badCookie) === null, "a malformed client id is ignored");
+    check(sourceKey(withCookie).key !== sourceKey(otherCookie).key, "two browsers with the same user agent get separate keys");
+    check(sourceKey(noCookie).key.startsWith("fp:") && sourceKey(badCookie).key === sourceKey(noCookie).key, "no valid cookie falls back to the fingerprint");
+    check(!sourceKey(withCookie).known, "a cookie source is not an address");
+    let used = 0;
+    for (let i = 0; i < 12; i++) {
+        if (allow(`register:${sourceKey(noCookie).key}`, 10, 60 * 60_000))
+            used++;
+    }
+    check(used === 10, "the shared fingerprint bucket fills up");
+    check(allow(`register:${sourceKey(withCookie).key}`, 10, 60 * 60_000), "a browser with a client id is not blocked by an exhausted fingerprint bucket");
+});
+withEnv({ VERCEL: "1" }, () => {
+    const source = sourceKey(headersOf({ "x-forwarded-for": "1.1.1.1, 2.2.2.2", cookie: "harf_cid=123e4567-e89b-12d3-a456-426614174000" }));
+    check(source.known && source.key === "ip:2.2.2.2", "a known address wins over the cookie");
+});
 
 if (failures > 0) {
     console.error(`${failures} limiter check(s) failed`);
