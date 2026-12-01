@@ -4,11 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { FormEvent, Suspense, useState, useEffect } from "react";
 import { Brand } from "@/components/brand";
-function safeCallback(value: string | null): string {
-    if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\"))
-        return "/learn";
-    return value;
-}
+import { safeCallback } from "@/lib/safe-callback";
 function LoginForm() {
     const router = useRouter();
     const params = useSearchParams();
@@ -43,7 +39,7 @@ function LoginForm() {
             setError("Invalid email or password");
             return;
         }
-        router.push(safeCallback(params.get("callbackUrl")));
+        router.push(safeCallback(params.get("callbackUrl"), window.location.origin));
         router.refresh();
     }
     return (<div className="mx-auto flex min-h-[100dvh] max-w-md flex-col justify-center px-4 py-10">
@@ -75,10 +71,10 @@ function LoginForm() {
         <button type="button" className="btn btn-secondary focus-ring" disabled={loading} onClick={async () => {
             setLoading(true);
             const res = await signIn("guest", { redirect: false });
-            if (res?.ok)
-                router.push("/onboarding");
+            if (res?.error || !res)
+                setError("Could not start a guest session. Try again in a minute.");
             else
-                setError("Could not start guest session");
+                router.push("/onboarding");
             setLoading(false);
         }}>
           Continue as guest

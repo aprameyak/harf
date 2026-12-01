@@ -19,7 +19,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "tsx prisma/seed-guard.ts && prisma db push --force-reset && tsx prisma/seed.ts",
     "postinstall": "prisma generate",
-    "test:smoke": "bash scripts/test-smoke.sh"
+    "test:smoke": "bash scripts/test-smoke.sh",
+    "test:redirect": "tsx scripts/test-redirect.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
