@@ -210,6 +210,14 @@ export async function completeLesson(opts: {
         where: { id: opts.lessonId },
         include: { unit: { include: { lessons: { orderBy: { order: "asc" } } } } },
     });
+    const previous = await prisma.userLessonProgress.findUnique({
+        where: {
+            userId_lessonId: { userId: opts.userId, lessonId: opts.lessonId },
+        },
+        select: { status: true },
+    });
+    if (previous?.status === "completed")
+        return { xp: 0 };
     const xp = Math.round(lesson.xpReward * (0.6 + 0.4 * opts.accuracy) + (opts.perfect ? 10 : 0));
     await prisma.userLessonProgress.upsert({
         where: {
