@@ -245,6 +245,9 @@ async function main() {
 
   const local = (process.env.DATABASE_URL ?? "file:").startsWith("file:");
   const adminPassword = process.env.ADMIN_PASSWORD || randomBytes(9).toString("base64url");
+  if (local && adminPassword.length < 8) {
+    throw new Error("ADMIN_PASSWORD must be at least 8 characters");
+  }
   if (local) {
     const passwordHash = await hash(adminPassword, 10);
     await prisma.user.upsert({

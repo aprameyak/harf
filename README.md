@@ -38,7 +38,9 @@ Admin access: sign-ups are always learners. Run `npm run promote -- user@example
 
 Password reset has no email sender configured, so reset links only work in development, where the link is printed to the console and shown on the page. Configure a sender before relying on it elsewhere.
 
-Streaks and daily XP use UTC days. Sign-up, password reset, sign-in and guest sign-in are rate limited in memory per server instance.
+Streaks and daily XP use UTC days. Sign-up, password reset, failed sign-ins and guest sign-in are rate limited in memory per server instance. Client addresses come from `cf-connecting-ip`, or from the entry in `X-Forwarded-For` that sits `TRUSTED_PROXY_HOPS` places from the right (default 1), so set that to the number of proxies in front of the app.
+
+Finishing a review session earns XP once per session after at least five review answers, up to three times a day.
 
 ## License
 
