@@ -30,6 +30,24 @@ for (const entry of VOCABULARY) {
     if (!accepted.includes(engine))
         fail(`${entry.id}: engine says "${engine}", entry says "${entry.latin}"`);
 }
+const collapseVowels = (value: string) => value.replace(/aa/g, "a").replace(/ii/g, "i").replace(/uu/g, "u");
+for (const entry of VOCABULARY) {
+    const accepted = [entry.latin, ...entry.alts];
+    const collapsedLatin = collapseVowels(entry.latin);
+    if (collapsedLatin !== entry.latin) {
+        if (accepted.some((answer) => normalizeAnswer(answer) === normalizeAnswer(collapsedLatin)))
+            fail(`${entry.id}: accepts the collapsed short-vowel spelling "${collapsedLatin}"`);
+        if (validateAnswer(entry.arabic, collapsedLatin, accepted).correct)
+            fail(`${entry.id}: typing "${collapsedLatin}" is accepted`);
+    }
+    if (/\bhadhaa\b|\bhadhihi\b/.test(entry.latin)) {
+        const long = entry.latin.replace(/\bhadhaa\b/g, "haadhaa").replace(/\bhadhihi\b/g, "haadhihi");
+        if (!accepted.includes(long))
+            fail(`${entry.id}: does not accept "${long}"`);
+    }
+    if (entry.latin.includes("ʿ") && !accepted.includes(entry.latin.replaceAll("ʿ", "3")))
+        fail(`${entry.id}: does not accept the 3 spelling`);
+}
 const unassimilated = /^al-?(?:th|dh|sh|t|d|r|z|s|n)/;
 const latinOnly = /^[a-zʾʿ' -]+$/i;
 function requireAssimilated(where: string, answers: string[]) {

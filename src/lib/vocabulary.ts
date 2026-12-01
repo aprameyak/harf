@@ -29,9 +29,6 @@ export const TOPICS: {
     { id: "colors", label: "Colors" },
     { id: "sentences", label: "Sentences" },
 ];
-function shortVowelForm(latin: string): string {
-    return latin.replace(/aa/g, "a").replace(/ii/g, "i").replace(/uu/g, "u");
-}
 function ahForms(arabic: string, latin: string): string[] {
     const arabicWords = arabic.split(/\s+/);
     const latinWords = latin.split(/\s+/);
@@ -51,13 +48,20 @@ function ahForms(arabic: string, latin: string): string[] {
     }
     return forms;
 }
+function collapsed(latin: string): string {
+    return latin.replace(/aa/g, "a").replace(/ii/g, "i").replace(/uu/g, "u");
+}
+function longHa(latin: string): string {
+    return latin.replace(/\bhadhaa\b/g, "haadhaa").replace(/\bhadhihi\b/g, "haadhihi");
+}
 function entry(kind: VocabEntry["kind"], topic: string, id: string, arabic: string, latin: string, meaning: string, alts: string[] = [], note?: string): VocabEntry {
     const bases = [latin, ...ahForms(arabic, latin)];
     const generated = bases.flatMap((base) => {
         const digit = base.replaceAll("ʿ", "3");
-        return [base, digit, shortVowelForm(base), shortVowelForm(digit)];
+        return [base, digit, longHa(base), longHa(digit)];
     });
-    const variants = [...new Set([...alts, ...generated])].filter((v) => v !== latin);
+    const rejected = new Set(bases.flatMap((base) => [base, base.replaceAll("ʿ", "3")].map(collapsed).filter((form) => form !== base && form !== base.replaceAll("ʿ", "3"))));
+    const variants = [...new Set([...alts, ...generated])].filter((v) => v !== latin && !rejected.has(v));
     return { id, arabic, latin, alts: variants, meaning, kind, topic, ...(note ? { note } : {}) };
 }
 export function acceptedFor(id: string): string[] {
@@ -163,7 +167,7 @@ export const VOCABULARY: VocabEntry[] = [
     w("food", "sukkar", "سُكَّر", "sukkar", "sugar"),
     w("food", "asal", "عَسَل", "ʿasal", "honey", ["asal"]),
     w("food", "zayt", "زَيْت", "zayt", "oil"),
-    w("food", "taam", "طَعَام", "taʿaam", "food", ["taam", "ta3aam"]),
+    w("food", "taam", "طَعَام", "taʿaam", "food", ["ta3aam"]),
     w("food", "faakiha", "فَاكِهَة", "faakiha", "fruit", ["faakihah"]),
     w("verbs", "dhahaba", "ذَهَبَ", "dhahaba", "he went"),
     w("verbs", "akala", "أَكَلَ", "akala", "he ate"),
@@ -207,7 +211,7 @@ export const VOCABULARY: VocabEntry[] = [
     w("days", "ahad", "الْأَحَد", "alahad", "Sunday", ["al-ahad"]),
     w("days", "ithnayn", "الإِثْنَيْن", "alithnayn", "Monday", ["al-ithnayn"]),
     w("days", "thulaathaa", "الثُّلَاثَاء", "aththulaathaa", "Tuesday", ["aththulaathaaʾ", "ath-thulaathaa", "aththulatha"]),
-    w("days", "arbiaa", "الْأَرْبِعَاء", "alarbiʿaa", "Wednesday", ["alarbiʿaaʾ", "alarbiaa", "al-arbiʿaa", "alarbia"]),
+    w("days", "arbiaa", "الْأَرْبِعَاء", "alarbiʿaa", "Wednesday", ["alarbiʿaaʾ", "alarbiaa", "al-arbiʿaa"]),
     w("days", "khamiis", "الْخَمِيس", "alkhamiis", "Thursday", ["al-khamiis"]),
     w("days", "jumua", "الْجُمُعَة", "aljumuʿa", "Friday", ["aljumua", "al-jumuʿa", "aljumuah"]),
     w("days", "sabt", "السَّبْت", "assabt", "Saturday", ["as-sabt"]),
@@ -228,10 +232,10 @@ export const VOCABULARY: VocabEntry[] = [
     w("places", "matam", "مَطْعَم", "matʿam", "restaurant", ["matam"]),
     w("places", "mataar", "مَطَار", "mataar", "airport"),
     w("places", "mustashfaa", "مُسْتَشْفَى", "mustashfaa", "hospital", ["mustashfa"]),
-    w("places", "jaamia", "جَامِعَة", "jaamiʿa", "university", ["jaamia", "jamia", "jaamiʿah"]),
+    w("places", "jaamia", "جَامِعَة", "jaamiʿa", "university", ["jaamia", "jaamiʿah"]),
     w("places", "madiina", "مَدِينَة", "madiina", "city", ["madinah"]),
     w("places", "qarya", "قَرْيَة", "qarya", "village", ["qaryah"]),
-    w("places", "shaarii", "شَارِع", "shaariʿ", "street", ["shaari", "shari"]),
+    w("places", "shaarii", "شَارِع", "shaariʿ", "street", ["shaari"]),
     w("places", "hadiiqa", "حَدِيقَة", "hadiiqa", "garden", ["hadiiqah"]),
     w("places", "maktaba", "مَكْتَبَة", "maktaba", "library", ["maktabah"]),
     w("places", "funduq", "فُنْدُق", "funduq", "hotel"),
