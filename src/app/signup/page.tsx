@@ -17,7 +17,11 @@ export default function SignupPage() {
         setLoading(true);
         setError("");
         try {
-            await registerUser({ email, password, name });
+            const created = await registerUser({ email, password, name });
+            if (!created.ok) {
+                setError(created.error);
+                return;
+            }
             const res = await signIn("credentials", {
                 email,
                 password,
@@ -31,8 +35,8 @@ export default function SignupPage() {
             router.push("/onboarding");
             router.refresh();
         }
-        catch (err) {
-            setError(err instanceof Error ? err.message : "Could not sign up");
+        catch {
+            setError("Could not sign up. Try again.");
         }
         finally {
             setLoading(false);

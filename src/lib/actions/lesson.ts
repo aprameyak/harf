@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { headers } from "next/headers";
 import { Prisma } from "@prisma/client";
-import { allow, clientIp } from "@/lib/rate-limit";
+import { allow, clientIp, fingerprint } from "@/lib/rate-limit";
 function parseJsonArray(value: string | null | undefined): string[] {
     if (!value)
         return [];
@@ -332,38 +332,41 @@ export async function registerUser(opts: {
     email: string;
     password: string;
     name?: string;
-}) {
-    const parsed = credentialsSchema.parse(opts);
-    const ip = clientIp(await headers());
+}): Promise<{ ok: true; id: string; email: string | null } | { ok: false; error: string }> {
+    const parsed = credentialsSchema.safeParse(opts);
+    if (!parsed.success)
+        return { ok: false, error: "Enter a valid email and a password of at least 6 characters" };
+    const headerList = await headers();
+    const ip = clientIp(headerList);
     const permitted = ip
         ? allow(`register:${ip}`, 20, 60 * 60_000)
-        : allow("register:all", 300, 60 * 60_000);
+        : allow(`register:fp:${fingerprint(headerList)}`, 10, 60 * 60_000) && allow("register:all", 2000, 60 * 60_000);
     if (!permitted)
-        throw new Error("Too many attempts. Try again later.");
+        return { ok: false, error: "Too many attempts. Try again later." };
     const { hash } = await import("bcryptjs");
-    const email = parsed.email.toLowerCase().trim();
+    const email = parsed.data.email.toLowerCase().trim();
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing)
-        throw new Error("Email already registered");
-    const passwordHash = await hash(parsed.password, 10);
+        return { ok: false, error: "That email is already registered" };
+    const passwordHash = await hash(parsed.data.password, 10);
     let user;
     try {
         user = await prisma.user.create({
             data: {
                 email,
                 passwordHash,
-                name: parsed.name?.trim() || email.split("@")[0],
+                name: parsed.data.name?.trim() || email.split("@")[0],
                 onboardingDone: false,
             },
         });
     }
     catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
-            throw new Error("Email already registered");
+            return { ok: false, error: "That email is already registered" };
         throw error;
     }
     await ensurePathUnlocked(user.id);
-    return { id: user.id, email: user.email };
+    return { ok: true, id: user.id, email: user.email };
 }
 export async function requestPasswordReset(email: string) {
     const parsed = z.string().email().max(254).safeParse(email);
@@ -389,30 +392,40 @@ export async function requestPasswordReset(email: string) {
     }
     return { ok: true, devToken: process.env.NODE_ENV === "development" ? token : undefined };
 }
-export async function resetPassword(token: string, password: string) {
+export async function resetPassword(token: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
     const { hash } = await import("bcryptjs");
     const input = z
         .object({ token: z.string().min(20).max(200), password: z.string().min(6).max(128) })
-        .parse({ token, password });
-    const ip = clientIp(await headers());
+        .safeParse({ token, password });
+    if (!input.success)
+        return { ok: false, error: "Use a password of at least 6 characters" };
+    const headerList = await headers();
+    const ip = clientIp(headerList);
     const permitted = ip
         ? allow(`reset-use:${ip}`, 20, 60 * 60_000)
-        : allow("reset-use:all", 300, 60 * 60_000);
+        : allow(`reset-use:fp:${fingerprint(headerList)}`, 10, 60 * 60_000) && allow("reset-use:all", 2000, 60 * 60_000);
     if (!permitted)
-        throw new Error("Too many attempts. Try again later.");
-    const passwordHash = await hash(input.password, 10);
-    await prisma.$transaction(async (tx) => {
+        return { ok: false, error: "Too many attempts. Try again later." };
+    const passwordHash = await hash(input.data.password, 10);
+    const claimedUser = await prisma.$transaction(async (tx) => {
         const claimed = await tx.passwordResetToken.updateMany({
-            where: { token: input.token, used: false, expires: { gt: new Date() } },
+            where: { token: input.data.token, used: false, expires: { gt: new Date() } },
             data: { used: true },
         });
         if (claimed.count !== 1)
-            throw new Error("Invalid or expired token");
-        const row = await tx.passwordResetToken.findUniqueOrThrow({ where: { token: input.token } });
+            return null;
+        const row = await tx.passwordResetToken.findUniqueOrThrow({ where: { token: input.data.token } });
         await tx.user.update({
             where: { id: row.userId },
             data: { passwordHash },
         });
+        await tx.passwordResetToken.updateMany({
+            where: { userId: row.userId, used: false },
+            data: { used: true },
+        });
+        return row.userId;
     });
+    if (!claimedUser)
+        return { ok: false, error: "This reset link is invalid or has expired" };
     return { ok: true };
 }

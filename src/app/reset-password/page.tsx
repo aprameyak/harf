@@ -16,11 +16,15 @@ function ResetForm() {
         setLoading(true);
         setError("");
         try {
-            await resetPassword(token, password);
+            const res = await resetPassword(token, password);
+            if (!res.ok) {
+                setError(res.error);
+                return;
+            }
             router.push("/login");
         }
-        catch (err) {
-            setError(err instanceof Error ? err.message : "Reset failed");
+        catch {
+            setError("Could not reset the password. Try again.");
         }
         finally {
             setLoading(false);
