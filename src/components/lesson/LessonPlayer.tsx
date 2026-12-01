@@ -21,6 +21,7 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
         xp: number;
         accuracy: number;
         perfect: boolean;
+        replay?: boolean;
     } | null>(null);
     const [busy, setBusy] = useState(false);
     const exercise = exercises[index];
@@ -73,6 +74,7 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
                     xp: res.xp,
                     accuracy: res.accuracy,
                     perfect: res.perfect,
+                    replay: res.replay,
                 });
             }
         }
@@ -94,8 +96,8 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-teal-soft text-teal">
             <Sparkles className="h-8 w-8" aria-hidden/>
           </div>
-          <h1 className="text-2xl font-bold">Lesson complete</h1>
-          <p className="mt-2 text-ink-muted">{title}</p>
+          <h1 className="text-2xl font-bold">{finished.replay ? "Practice only" : "Lesson complete"}</h1>
+          <p className="mt-2 text-ink-muted">{finished.replay ? `${title} was already completed, so this run does not earn XP.` : title}</p>
           <div className="mt-6 grid grid-cols-2 gap-3 text-sm">
             <div className="rounded-2xl bg-teal-soft/60 p-4">
               <p className="text-ink-muted">XP earned</p>

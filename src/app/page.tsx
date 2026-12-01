@@ -10,7 +10,9 @@ export default async function HomePage() {
     }
     return (<div className="relative min-h-[100dvh] overflow-hidden">
       <div className="pointer-events-none absolute inset-0 opacity-[0.35]" style={{
-            backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 5 L55 30 L30 55 L5 30 Z' fill='none' stroke='%231a6b5a' stroke-width='0.6' opacity='0.25'/%3E%3C/svg%3E\")",
+            backgroundColor: "var(--teal)",
+            maskImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 5 L55 30 L30 55 L5 30 Z' fill='none' stroke='%23000' stroke-width='0.6' opacity='0.25'/%3E%3C/svg%3E\")",
+            WebkitMaskImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 5 L55 30 L30 55 L5 30 Z' fill='none' stroke='%23000' stroke-width='0.6' opacity='0.25'/%3E%3C/svg%3E\")",
         }}/>
 
       <header className="relative z-10 mx-auto flex max-w-5xl items-center justify-between px-4 py-5">

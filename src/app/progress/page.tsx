@@ -90,10 +90,11 @@ export default async function ProgressPage({ searchParams, }: {
         title: m.concept.title,
         arabic: m.concept.arabic,
         incorrect: m.incorrectCount,
+        mastery: m.mastery,
         total: m.correctCount + m.incorrectCount,
         accuracy: m.correctCount / Math.max(1, m.correctCount + m.incorrectCount),
     }))
-        .filter((m) => m.total >= 2 && m.incorrect > 0 && m.accuracy < 0.8)
+        .filter((m) => m.total >= 2 && m.incorrect > 0 && m.accuracy < 0.8 && m.mastery < 0.8)
         .sort((a, b) => a.accuracy - b.accuracy || b.incorrect - a.incorrect)
         .slice(0, 5);
     const reviewDue = await prisma.reviewQueueItem.count({

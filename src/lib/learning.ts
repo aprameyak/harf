@@ -217,7 +217,7 @@ export async function completeLesson(opts: {
         select: { status: true },
     });
     if (previous?.status === "completed")
-        return { xp: 0 };
+        return { xp: 0, replay: true };
     const xp = Math.round(lesson.xpReward * (0.6 + 0.4 * opts.accuracy) + (opts.perfect ? 10 : 0));
     await prisma.userLessonProgress.upsert({
         where: {
@@ -312,7 +312,7 @@ export async function completeLesson(opts: {
         await unlockAchievement(opts.userId, "ten_letters");
     if (masteredLetters >= 28)
         await unlockAchievement(opts.userId, "alphabet_master");
-    return { xp };
+    return { xp, replay: false };
 }
 export async function ensurePathUnlocked(userId: string) {
     const firstLesson = await prisma.lesson.findFirst({
