@@ -4,6 +4,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { FormEvent, Suspense, useState, useEffect } from "react";
 import { Brand } from "@/components/brand";
+function safeCallback(value: string | null): string {
+    if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\"))
+        return "/learn";
+    return value;
+}
 function LoginForm() {
     const router = useRouter();
     const params = useSearchParams();
@@ -16,10 +21,10 @@ function LoginForm() {
             void (async () => {
                 setLoading(true);
                 const res = await signIn("guest", { redirect: false });
-                if (res?.ok)
-                    router.push("/onboarding");
+                if (res?.error)
+                    setError("Could not start a guest session. Try again in a minute.");
                 else
-                    setError("Could not start guest session");
+                    router.push("/onboarding");
                 setLoading(false);
             })();
         }
@@ -38,7 +43,7 @@ function LoginForm() {
             setError("Invalid email or password");
             return;
         }
-        router.push("/learn");
+        router.push(safeCallback(params.get("callbackUrl")));
         router.refresh();
     }
     return (<div className="mx-auto flex min-h-[100dvh] max-w-md flex-col justify-center px-4 py-10">
