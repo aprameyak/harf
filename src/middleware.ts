@@ -19,7 +19,7 @@ export default auth((req) => {
     }
     if (!req.auth) {
         const url = new URL("/login", req.nextUrl.origin);
-        url.searchParams.set("callbackUrl", req.nextUrl.pathname);
+        url.searchParams.set("callbackUrl", req.nextUrl.pathname + req.nextUrl.search);
         return NextResponse.redirect(url);
     }
     return NextResponse.next();

@@ -1,16 +1,18 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { AdminClient } from "@/components/admin/AdminClient";
 export default async function AdminPage() {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         redirect("/login");
-    const user = await prisma.user.findUniqueOrThrow({
+    const user = await prisma.user.findUnique({
         where: { id: session.user.id },
     });
+    if (!user)
+        redirect("/login");
     if (user.role !== "admin") {
         redirect("/learn");
     }

@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react";
 import { FormEvent, Suspense, useState, useEffect } from "react";
 import { Brand } from "@/components/brand";
 import { safeCallback } from "@/lib/safe-callback";
+const TOO_MANY = "Too many attempts. Wait a few minutes and try again.";
 function LoginForm() {
     const router = useRouter();
     const params = useSearchParams();
@@ -17,7 +18,9 @@ function LoginForm() {
             void (async () => {
                 setLoading(true);
                 const res = await signIn("guest", { redirect: false });
-                if (res?.error)
+                if (res?.code === "rate_limited")
+                    setError(TOO_MANY);
+                else if (res?.error)
                     setError("Could not start a guest session. Try again in a minute.");
                 else
                     router.push("/onboarding");
@@ -35,6 +38,10 @@ function LoginForm() {
             redirect: false,
         });
         setLoading(false);
+        if (res?.code === "rate_limited") {
+            setError(TOO_MANY);
+            return;
+        }
         if (res?.error) {
             setError("Invalid email or password");
             return;
@@ -71,7 +78,9 @@ function LoginForm() {
         <button type="button" className="btn btn-secondary focus-ring" disabled={loading} onClick={async () => {
             setLoading(true);
             const res = await signIn("guest", { redirect: false });
-            if (res?.error || !res)
+            if (res?.code === "rate_limited")
+                setError(TOO_MANY);
+            else if (res?.error || !res)
                 setError("Could not start a guest session. Try again in a minute.");
             else
                 router.push("/onboarding");

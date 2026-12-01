@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { redirect, notFound } from "next/navigation";
 import { LessonPlayer } from "@/components/lesson/LessonPlayer";
@@ -20,7 +20,7 @@ export default async function LessonPage({ params, }: {
         id: string;
     }>;
 }) {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         redirect("/login");
     const { id } = await params;

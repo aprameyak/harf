@@ -1,9 +1,9 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
 import { PracticeSession } from "@/components/practice/PracticeSession";
 export default async function PracticePage() {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         redirect("/login");
     return (<div className="min-h-[100dvh] pb-24 sm:pb-10">

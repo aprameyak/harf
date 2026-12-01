@@ -4,10 +4,12 @@ export type Reservation = { slots: { key: string; at: number }[] };
 export const MAX_KEYS = 50000;
 export const CLIENT_ID_COOKIE = "harf_cid";
 const MAX_KEY_LENGTH = 300;
+const MAX_FAILURES_KEPT = 50;
 const PRUNE_INTERVAL_MS = 60_000;
 const EVICT_BATCH = 1000;
-const globalState = globalThis as unknown as { __harfLimiter?: Map<string, Entry> };
+const globalState = globalThis as unknown as { __harfLimiter?: Map<string, Entry>; __harfInflight?: Map<string, number> };
 const buckets: Map<string, Entry> = (globalState.__harfLimiter ??= new Map<string, Entry>());
+const inflight: Map<string, number> = (globalState.__harfInflight ??= new Map<string, number>());
 let lastPrune = 0;
 
 function cap(key: string): string {
@@ -117,7 +119,25 @@ export function recordFailure(rawKey: string, windowMs: number) {
     prune(now);
     const times = recent(key, windowMs, now);
     times.push(now);
-    store(key, times, windowMs, Number.POSITIVE_INFINITY, now);
+    store(key, times.slice(-MAX_FAILURES_KEPT), windowMs, Number.POSITIVE_INFINITY, now);
+}
+
+export function beginAttempt(rawKey: string, maxParallel: number): number | null {
+    const key = cap(rawKey);
+    const running = inflight.get(key) ?? 0;
+    if (running >= maxParallel)
+        return null;
+    inflight.set(key, running + 1);
+    return running;
+}
+
+export function endAttempt(rawKey: string) {
+    const key = cap(rawKey);
+    const running = (inflight.get(key) ?? 0) - 1;
+    if (running <= 0)
+        inflight.delete(key);
+    else
+        inflight.set(key, running);
 }
 
 export function clearFailures(rawKey: string) {

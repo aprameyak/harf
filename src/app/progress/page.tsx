@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
@@ -19,16 +19,18 @@ export default async function ProgressPage({ searchParams, }: {
         letter?: string;
     }>;
 }) {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         redirect("/login");
     const { letter: selectedLetter } = await searchParams;
-    const user = await prisma.user.findUniqueOrThrow({
+    const user = await prisma.user.findUnique({
         where: { id: session.user.id },
         include: {
             achievements: { include: { achievement: true } },
         },
     });
+    if (!user)
+        redirect("/login");
     const letters = await prisma.arabicLetter.findMany({
         orderBy: { order: "asc" },
         take: 28,

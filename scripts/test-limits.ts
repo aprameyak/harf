@@ -1,4 +1,4 @@
-import { MAX_KEYS, allow, clearFailures, clientIp, cookieId, failureCount, failureDelayMs, fingerprint, recordFailure, release, reserve, sourceKey } from "../src/lib/rate-limit";
+import { MAX_KEYS, allow, beginAttempt, clearFailures, endAttempt, clientIp, cookieId, failureCount, failureDelayMs, fingerprint, recordFailure, release, reserve, sourceKey } from "../src/lib/rate-limit";
 
 let failures = 0;
 
@@ -146,6 +146,23 @@ withEnv({ VERCEL: "1" }, () => {
     const source = sourceKey(headersOf({ "x-forwarded-for": "1.1.1.1, 2.2.2.2", cookie: "harf_cid=123e4567-e89b-12d3-a456-426614174000" }));
     check(source.known && source.key === "ip:2.2.2.2", "a known address wins over the cookie");
 });
+
+const parallel = "login:fail:parallel@example.com";
+const started = [0, 1, 2, 3, 4, 5, 6, 7].map(() => beginAttempt(parallel, 5));
+check(started.slice(0, 5).every((value, index) => value === index), "the first five parallel attempts see how many others are running");
+check(started.slice(5).every((value) => value === null), "attempts beyond five in flight are refused");
+endAttempt(parallel);
+check(beginAttempt(parallel, 5) === 4, "a finished attempt frees a slot");
+for (let i = 0; i < 5; i++)
+    endAttempt(parallel);
+check(beginAttempt(parallel, 5) === 0, "all slots are free after every attempt ends");
+endAttempt(parallel);
+check(failureDelayMs(5 + 4) > 0 && failureDelayMs(5 + 4) <= 3000, "running attempts add to the delay");
+const noisy = "login:fail:noisy@example.com";
+for (let i = 0; i < 200; i++)
+    recordFailure(noisy, 15 * 60_000);
+check(failureCount(noisy, 15 * 60_000) === 50, "the failure list stays at fifty entries");
+clearFailures(noisy);
 
 if (failures > 0) {
     console.error(`${failures} limiter check(s) failed`);

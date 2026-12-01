@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -7,12 +7,14 @@ import { ensurePathUnlocked, getReviewDueCount } from "@/lib/learning";
 import { Check, Lock, Play, Flame, Zap } from "lucide-react";
 import { cn, activeStreak, dailyXpToday } from "@/lib/utils";
 export default async function LearnPage() {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         redirect("/login");
-    const user = await prisma.user.findUniqueOrThrow({
+    const user = await prisma.user.findUnique({
         where: { id: session.user.id },
     });
+    if (!user)
+        redirect("/login");
     if (!user.onboardingDone)
         redirect("/onboarding");
     await ensurePathUnlocked(user.id);

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { Brand } from "@/components/brand";
 import { ArabicText } from "@/components/ui";
 export default async function HomePage() {
-    const session = await auth();
+    const session = await getSession();
     if (session?.user) {
         redirect("/learn");
     }

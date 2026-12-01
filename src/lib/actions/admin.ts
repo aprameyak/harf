@@ -1,5 +1,5 @@
 "use server";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { REVIEW_SESSION_SIZE, claimReviewReward, getReviewConcepts, trackEvent } from "@/lib/learning";
 import { revalidatePath } from "next/cache";
@@ -7,12 +7,14 @@ import { z } from "zod";
 import { pickDistractors } from "@/lib/review";
 import { acceptedSounds } from "@/lib/transliteration/engine";
 async function requireAdmin() {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
-    const user = await prisma.user.findUniqueOrThrow({
+    const user = await prisma.user.findUnique({
         where: { id: session.user.id },
     });
+    if (!user)
+        throw new Error("Unauthorized");
     if (user.role !== "admin") {
         throw new Error("Forbidden");
     }
@@ -177,7 +179,7 @@ export async function adminToggleLessonPublish(lessonId: string, published: bool
     revalidatePath("/learn");
 }
 export async function generateReviewSession() {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
     await trackEvent("review_started", session.user.id);
@@ -206,7 +208,7 @@ export async function generateReviewSession() {
     return { exercises, conceptCount: exercises.length };
 }
 export async function completeReview() {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
     const { xp, answered, needed, reason } = await claimReviewReward(session.user.id);

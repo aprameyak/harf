@@ -1,5 +1,5 @@
 "use server";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { applyExerciseResult, completeLesson, trackEvent, ensurePathUnlocked, assertLessonPlayable, } from "@/lib/learning";
 import { sameAnswer, validateAnswer } from "@/lib/transliteration/engine";
@@ -173,7 +173,7 @@ export async function submitExerciseAnswer(opts: {
     exerciseId: string;
     answer: string;
 }) {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
     const input = z
@@ -206,7 +206,7 @@ export async function submitExerciseAnswer(opts: {
 export async function finishLesson(opts: {
     lessonId: string;
 }) {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
     opts = z.object({ lessonId: z.string().min(1).max(100) }).parse(opts);
@@ -223,7 +223,7 @@ export async function finishLesson(opts: {
     return { ...result, accuracy, perfect };
 }
 export async function startLesson(lessonId: string) {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
     lessonId = z.string().min(1).max(100).parse(lessonId);
@@ -260,14 +260,16 @@ export async function startLesson(lessonId: string) {
     await trackEvent("lesson_started", userId, { lessonId });
 }
 export async function completeOnboarding(readingLevel: string) {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
     const level = z.enum(["none", "some", "slow"]).parse(readingLevel);
-    const current = await prisma.user.findUniqueOrThrow({
+    const current = await prisma.user.findUnique({
         where: { id: session.user.id },
         select: { onboardingDone: true },
     });
+    if (!current)
+        throw new Error("Unauthorized");
     if (current.onboardingDone)
         return;
     await ensurePathUnlocked(session.user.id);

@@ -1,9 +1,14 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { z } from "zod";
-import { allow, clearFailures, clientIp, failureCount, failureDelayMs, recordFailure, release, reserve, sourceKey } from "@/lib/rate-limit";
+import { allow, beginAttempt, clearFailures, clientIp, endAttempt, failureCount, failureDelayMs, recordFailure, release, reserve, sourceKey } from "@/lib/rate-limit";
+class RateLimited extends CredentialsSignin {
+    code = "rate_limited";
+}
+const DUMMY_HASH = "$2b$10$0Dz/T4NXcPPDuhNGPi3pHOn3tyEHOH8PgauiSfbovcEoRHhjOdmDC";
+const MAX_PARALLEL_LOGINS = 5;
 const authSecret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET ?? "";
 if (process.env.NODE_ENV === "production" &&
     process.env.NEXT_PHASE !== "phase-production-build" &&
@@ -63,32 +68,38 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                     ]
                     : []);
                 if (!reservation)
-                    return null;
+                    throw new RateLimited();
                 const failKey = `login:fail:${email}`;
-                const delay = failureDelayMs(failureCount(failKey, windowMs));
-                if (delay > 0)
-                    await new Promise((resolve) => setTimeout(resolve, delay));
-                const user = await prisma.user.findUnique({
-                    where: { email },
-                });
-                if (!user?.passwordHash) {
-                    recordFailure(failKey, windowMs);
-                    return null;
+                const others = beginAttempt(failKey, MAX_PARALLEL_LOGINS);
+                if (others === null) {
+                    release(reservation);
+                    throw new RateLimited();
                 }
-                const valid = await compare(parsed.data.password, user.passwordHash);
-                if (!valid) {
-                    recordFailure(failKey, windowMs);
-                    return null;
+                try {
+                    const delay = failureDelayMs(failureCount(failKey, windowMs) + others);
+                    if (delay > 0)
+                        await new Promise((resolve) => setTimeout(resolve, delay));
+                    const user = await prisma.user.findUnique({
+                        where: { email },
+                    });
+                    const valid = await compare(parsed.data.password, user?.passwordHash ?? DUMMY_HASH);
+                    if (!user?.passwordHash || !valid) {
+                        recordFailure(failKey, windowMs);
+                        return null;
+                    }
+                    release(reservation);
+                    clearFailures(failKey);
+                    return {
+                        id: user.id,
+                        email: user.email,
+                        name: user.name,
+                        role: user.role,
+                        isGuest: user.isGuest,
+                    };
                 }
-                release(reservation);
-                clearFailures(failKey);
-                return {
-                    id: user.id,
-                    email: user.email,
-                    name: user.name,
-                    role: user.role,
-                    isGuest: user.isGuest,
-                };
+                finally {
+                    endAttempt(failKey);
+                }
             },
         }),
         Credentials({
@@ -100,7 +111,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 const hourlyCap = Math.max(1, Number(process.env.GUEST_HOURLY_CAP) || 2000);
                 const permitted = allow(`guest:${source.key}`, 20, 60_000) && allow("guest:hour", hourlyCap, 60 * 60_000);
                 if (!permitted)
-                    return null;
+                    throw new RateLimited();
                 const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
                 const staleBefore = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
                 await prisma.user.deleteMany({
