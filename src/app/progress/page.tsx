@@ -6,6 +6,7 @@ import { ThemePicker } from "@/components/theme-picker";
 import { ProgressBar } from "@/components/ui";
 import { masteryLabel, cn, activeStreak } from "@/lib/utils";
 import { WEAK_MASTERY, getReviewDueCount } from "@/lib/learning";
+import { conceptDisplayTitle, letterDisplayName, reviewLabel } from "@/lib/transliteration/engine";
 import Link from "next/link";
 import { Flame, Trophy, Target, Zap } from "lucide-react";
 const KIND_LABELS: Record<string, string> = {
@@ -160,7 +161,7 @@ export default async function ProgressPage({ searchParams, }: {
                     {item.arabic && (<span lang="ar" dir="rtl" className="arabic text-2xl">
                         {item.arabic}
                       </span>)}
-                    <span className="font-medium capitalize">{item.title.replaceAll("_", " ")}</span>
+                    <span className="font-medium capitalize">{conceptDisplayTitle(item.title)}</span>
                   </div>
                   <span className="text-sm text-ink-muted">
                     {Math.round(item.accuracy * 100)}% of {item.total}
@@ -186,10 +187,10 @@ export default async function ProgressPage({ searchParams, }: {
           <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
             {letterMastery.map(({ letter, score }) => {
             const label = masteryLabel(score);
-            return (<Link key={letter.id} href={`/progress?letter=${letter.name}`} className={cn("focus-ring flex aspect-square flex-col items-center justify-center rounded-2xl transition", label === "not_learned" && "bg-stone-200 text-stone-700", label === "learning" && "bg-amber-100 text-amber-900 ring-1 ring-amber-300", label === "strong" && "bg-teal-100 text-teal-900 ring-1 ring-teal-300", label === "mastered" && "bg-teal-600 text-white", selected?.letter.id === letter.id && "ring-2 ring-offset-2 ring-teal")} aria-label={`${letter.name}, ${label.replaceAll("_", " ")}`}>
+            return (<Link key={letter.id} href={`/progress?letter=${letter.name}`} className={cn("focus-ring flex aspect-square flex-col items-center justify-center rounded-2xl transition", label === "not_learned" && "bg-stone-200 text-stone-700", label === "learning" && "bg-amber-100 text-amber-900 ring-1 ring-amber-300", label === "strong" && "bg-teal-100 text-teal-900 ring-1 ring-teal-300", label === "mastered" && "bg-teal-600 text-white", selected?.letter.id === letter.id && "ring-2 ring-offset-2 ring-teal")} aria-label={`${letterDisplayName(letter.name)}, ${label.replaceAll("_", " ")}`}>
                   <span className="arabic text-2xl leading-none">{letter.isolated}</span>
                   <span className="mt-1 text-[10px] font-medium opacity-80">
-                    {letter.latin}
+                    {reviewLabel(letter.latin)}
                   </span>
                 </Link>);
         })}
@@ -203,10 +204,10 @@ export default async function ProgressPage({ searchParams, }: {
               </span>
               <div>
                 <h3 className="text-lg font-semibold capitalize">
-                  {selected.letter.name.replaceAll("_", " ")}
+                  {letterDisplayName(selected.letter.name)}
                 </h3>
                 <p className="text-ink-muted">
-                  Sound: <strong>{selected.letter.latin}</strong>
+                  Sound: <strong>{reviewLabel(selected.letter.latin)}</strong>
                 </p>
                 {selected.letter.note && (<p className="mt-1 text-sm text-ink-muted">{selected.letter.note}</p>)}
               </div>

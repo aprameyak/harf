@@ -619,6 +619,23 @@ const REVIEW_LABELS: Record<string, string> = {
 export function reviewLabel(latin: string): string {
     return REVIEW_LABELS[latin] ?? latin;
 }
+const LETTER_NAMES: Record<string, string> = {
+    ha: "deep h",
+    ha_light: "h",
+    sad: "heavy s",
+    dad: "heavy d",
+    ta_emphatic: "heavy t",
+    za_emphatic: "heavy dh",
+    ayn: "ʿayn",
+    taa_marbuta: "ta marbuta",
+    alif_maqsurah: "alif maqsura",
+};
+export function letterDisplayName(name: string): string {
+    return LETTER_NAMES[name] ?? name.replaceAll("_", " ");
+}
+export function conceptDisplayTitle(title: string): string {
+    return title.replace(/^[a-z_]+/, (name) => letterDisplayName(name));
+}
 export function sameAnswer(expected: string, given: string): boolean {
     const a = expected.trim().toLowerCase();
     const b = given.trim().toLowerCase();
@@ -701,16 +718,18 @@ export function validateAnswer(arabic: string | null | undefined, userAnswer: st
         normalizedUser,
         normalizedExpected: uniqueExpected,
     };
-    if (!correct && normalizedUser && !acceptedAnswers.some((value) => /[ʿʾ3]/.test(value))) {
-        const folds: [boolean, boolean][] = [[true, true], [true, false], [false, true], [false, false]];
-        const shortOfLength = folds.some(([spaces, marks]) => {
-            const typed = fold(userAnswer, spaces, marks);
-            const forms = [typed, ...lengthForms(typed)];
-            return [...acceptedAnswers, ...(arabic && isFullyVowelled(arabic) ? [transliterate(arabic)] : [])].some((value) => {
-                const target = fold(value, spaces, marks);
-                return forms.some((form) => shortened(form) === shortened(target) && longVowelCount(form) < longVowelCount(target));
-            });
-        });
+    if (!correct && normalizedUser) {
+        const all = [...acceptedAnswers, ...(arabic && isFullyVowelled(arabic) ? [transliterate(arabic)] : [])];
+        const marked = (value: string) => /[ʿʾ3]/.test(value);
+        const markedForms = all.filter(marked);
+        const invented = (value: string) => markedForms.some((form) => fold(form, false, false) === fold(value, false, false) && longVowelCount(fold(form, false, true)) < longVowelCount(fold(value, false, false)));
+        const targets = all.filter((value) => marked(value) || !invented(value));
+        const shortOfLength = [true, false].some((spaces) => targets.some((value) => {
+            const keepMarks = marked(value);
+            const typed = fold(userAnswer, spaces, keepMarks);
+            const target = fold(value, spaces, keepMarks);
+            return [typed, ...lengthForms(typed)].some((form) => shortened(form) === shortened(target) && longVowelCount(form) < longVowelCount(target));
+        }));
         if (shortOfLength)
             result.hint = LONG_VOWEL_HINT;
     }

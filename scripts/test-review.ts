@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { acceptedSounds, reviewLabel, sameAnswer } from "../src/lib/transliteration/engine";
+import { LETTERS, acceptedSounds, conceptDisplayTitle, letterDisplayName, reviewLabel, sameAnswer } from "../src/lib/transliteration/engine";
 import { pickDistractors } from "../src/lib/review";
 
 const prisma = new PrismaClient();
@@ -19,6 +19,14 @@ async function main() {
     const playable = concepts.filter((c) => c.arabic && c.latin);
     const pool = playable.flatMap((c) => (c.latin ? [{ latin: c.latin, kind: c.kind }] : []));
     check(playable.length > 100, `expected many playable concepts, got ${playable.length}`);
+    for (const letter of LETTERS) {
+        check(!/[āḥṣḍṭẓ]/.test(reviewLabel(letter.latin)), `${letter.name}: label ${reviewLabel(letter.latin)} shows dotted romanization`);
+        check(!/_|emphatic|light/.test(letterDisplayName(letter.name)), `${letter.name}: display name ${letterDisplayName(letter.name)} shows an internal name`);
+    }
+    for (const concept of concepts.filter((c) => c.key.startsWith("letter:"))) {
+        const title = conceptDisplayTitle(concept.key.replace("letter:", "").replace(/:(.*)$/, " ($1)"));
+        check(!/_|emphatic|light/.test(title), `${concept.key}: title ${title} shows an internal name`);
+    }
     for (const concept of playable) {
         const latin = concept.latin as string;
         check(sameAnswer(latin, latin), `${concept.key}: own answer ${JSON.stringify(latin)} not accepted`);

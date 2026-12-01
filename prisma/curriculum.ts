@@ -131,11 +131,11 @@ export const UNITS: UnitDef[] = [
       {
         slug: "jim-family",
         title: "ج ح خ family",
-        description: "Same curved shape — j, ḥ, and kh.",
+        description: "Same curved shape — j, h and kh.",
         xpReward: 18,
         conceptKeys: ["letter:jim", "letter:ha", "letter:kha"],
         exercises: [
-          { type: "intro", promptArabic: "ج ح خ", promptText: "Same body shape:\nج = j (dot below)\nح = ḥ deep h (no dot)\nخ = kh (dot above)", correctAnswers: ["continue"], conceptKeys: ["letter:jim", "letter:ha", "letter:kha"] },
+          { type: "intro", promptArabic: "ج ح خ", promptText: "Same body shape:\nج = j (dot below)\nح = h (deep, no dot)\nخ = kh (dot above)", correctAnswers: ["continue"], conceptKeys: ["letter:jim", "letter:ha", "letter:kha"] },
           { type: "intro", promptArabic: "خ", promptText: "خ = kh — like Scottish loch. Notice the single dot above.", correctAnswers: ["continue"], conceptKeys: ["letter:kha"], explanation: "خ = kh" },
           { type: "similar_letter", promptText: "Which is kh?", promptLatin: "kh", correctAnswers: ["خ"], options: ["ج", "ح", "خ"], explanation: "خ = kh — dot above. ح has no dot.", conceptKeys: ["letter:kha", "letter:ha"] },
           { type: "similar_letter", promptText: "Which is j?", promptLatin: "j", correctAnswers: ["ج"], options: ["ج", "ح", "خ"], explanation: "ج = j — dot below.", conceptKeys: ["letter:jim"] },
