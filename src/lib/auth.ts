@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { z } from "zod";
+import { authConfig } from "@/lib/auth.config";
 import { allow, beginAttempt, clearFailures, clientIp, endAttempt, failureCount, failureDelayMs, recordFailure, release, reserve, sourceKey } from "@/lib/rate-limit";
 class RateLimited extends CredentialsSignin {
     code = "rate_limited";
@@ -15,35 +16,8 @@ if (process.env.NODE_ENV === "production" &&
     (authSecret.length < 16 || authSecret === "generate-a-long-random-secret")) {
     throw new Error("AUTH_SECRET must be set to a long random value in production");
 }
-declare module "next-auth" {
-    interface User {
-        role?: string;
-        isGuest?: boolean;
-    }
-    interface Session {
-        user: {
-            id: string;
-            email?: string | null;
-            name?: string | null;
-            image?: string | null;
-            role?: string;
-            isGuest?: boolean;
-        };
-    }
-}
-declare module "@auth/core/jwt" {
-    interface JWT {
-        id?: string;
-        role?: string;
-        isGuest?: boolean;
-    }
-}
 export const { handlers, auth, signIn, signOut } = NextAuth({
-    trustHost: true,
-    session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
-    pages: {
-        signIn: "/login",
-    },
+    ...authConfig,
     providers: [
         Credentials({
             id: "credentials",
@@ -70,7 +44,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 if (!reservation)
                     throw new RateLimited();
                 const failKey = `login:fail:${email}`;
-                const others = beginAttempt(failKey, MAX_PARALLEL_LOGINS);
+                const others = await beginAttempt(failKey, MAX_PARALLEL_LOGINS);
                 if (others === null) {
                     release(reservation);
                     throw new RateLimited();
@@ -139,22 +113,4 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             },
         }),
     ],
-    callbacks: {
-        async jwt({ token, user }) {
-            if (user) {
-                token.id = user.id;
-                token.role = user.role;
-                token.isGuest = user.isGuest;
-            }
-            return token;
-        },
-        async session({ session, token }) {
-            if (session.user) {
-                session.user.id = token.id as string;
-                session.user.role = token.role as string;
-                session.user.isGuest = token.isGuest as boolean;
-            }
-            return session;
-        },
-    },
 });

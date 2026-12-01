@@ -147,25 +147,56 @@ withEnv({ VERCEL: "1" }, () => {
     check(source.known && source.key === "ip:2.2.2.2", "a known address wins over the cookie");
 });
 
-const parallel = "login:fail:parallel@example.com";
-const started = [0, 1, 2, 3, 4, 5, 6, 7].map(() => beginAttempt(parallel, 5));
-check(started.slice(0, 5).every((value, index) => value === index), "the first five parallel attempts see how many others are running");
-check(started.slice(5).every((value) => value === null), "attempts beyond five in flight are refused");
-endAttempt(parallel);
-check(beginAttempt(parallel, 5) === 4, "a finished attempt frees a slot");
-for (let i = 0; i < 5; i++)
+async function queueChecks() {
+    const parallel = "login:fail:parallel@example.com";
+    const started = await Promise.all([0, 1, 2, 3, 4].map(() => beginAttempt(parallel, 5, 20, 200)));
+    check(started.every((value, index) => value === index), "the first five parallel attempts see how many others are running");
+    const waiters = Array.from({ length: 3 }, () => beginAttempt(parallel, 5, 20, 2000));
     endAttempt(parallel);
-check(beginAttempt(parallel, 5) === 0, "all slots are free after every attempt ends");
-endAttempt(parallel);
-check(failureDelayMs(5 + 4) > 0 && failureDelayMs(5 + 4) <= 3000, "running attempts add to the delay");
-const noisy = "login:fail:noisy@example.com";
-for (let i = 0; i < 200; i++)
-    recordFailure(noisy, 15 * 60_000);
-check(failureCount(noisy, 15 * 60_000) === 50, "the failure list stays at fifty entries");
-clearFailures(noisy);
+    const first = await waiters[0];
+    check(first === 5, "a finished attempt hands its slot to the oldest waiter");
+    for (let i = 0; i < 2; i++)
+        endAttempt(parallel);
+    await Promise.all(waiters.slice(1));
+    for (let i = 0; i < 10; i++)
+        endAttempt(parallel);
+    check((await beginAttempt(parallel, 5)) === 0, "all slots are free after every attempt ends");
+    endAttempt(parallel);
 
-if (failures > 0) {
-    console.error(`${failures} limiter check(s) failed`);
-    process.exit(1);
+    const held = "login:fail:held@example.com";
+    await Promise.all([0, 1, 2, 3, 4].map(() => beginAttempt(held, 5, 20, 3000)));
+    const startedAt = Date.now();
+    const owner = beginAttempt(held, 5, 20, 3000);
+    setTimeout(() => endAttempt(held), 300);
+    const slot = await owner;
+    const waited = Date.now() - startedAt;
+    check(slot !== null && waited < 1000, "the owner waits for a held slot and then gets it");
+    for (let i = 0; i < 6; i++)
+        endAttempt(held);
+
+    const crowd = "login:fail:crowd@example.com";
+    await Promise.all([0, 1, 2, 3, 4].map(() => beginAttempt(crowd, 5, 20, 150)));
+    const results = await Promise.all(Array.from({ length: 30 }, () => beginAttempt(crowd, 5, 20, 150)));
+    check(results.filter((value) => value === null).length === 30, "a queue that never frees times out and refuses the excess");
+    const overflow = await Promise.all(Array.from({ length: 25 }, () => beginAttempt(crowd, 5, 20, 150)));
+    check(overflow.filter((value) => value === null).length === 25, "attempts beyond the queue limit are refused immediately");
+    for (let i = 0; i < 5; i++)
+        endAttempt(crowd);
+    check((await beginAttempt(crowd, 5)) === 0, "timed out waiters leave nothing behind");
+    endAttempt(crowd);
+
+    check(failureDelayMs(5 + 4) > 0 && failureDelayMs(5 + 4) <= 3000, "running attempts add to the delay");
+    const noisy = "login:fail:noisy@example.com";
+    for (let i = 0; i < 200; i++)
+        recordFailure(noisy, 15 * 60_000);
+    check(failureCount(noisy, 15 * 60_000) === 50, "the failure list stays at fifty entries");
+    clearFailures(noisy);
 }
-console.log("limiter checks passed");
+
+queueChecks().then(() => {
+    if (failures > 0) {
+        console.error(`${failures} limiter check(s) failed`);
+        process.exit(1);
+    }
+    console.log("limiter checks passed");
+});

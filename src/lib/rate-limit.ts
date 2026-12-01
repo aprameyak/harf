@@ -1,8 +1,10 @@
+import { CLIENT_ID_COOKIE } from "@/lib/client-id";
+
+export { CLIENT_ID_COOKIE };
 type Entry = { times: number[]; windowMs: number; limit: number };
 export type Reservation = { slots: { key: string; at: number }[] };
 
 export const MAX_KEYS = 50000;
-export const CLIENT_ID_COOKIE = "harf_cid";
 const MAX_KEY_LENGTH = 300;
 const MAX_FAILURES_KEPT = 50;
 const PRUNE_INTERVAL_MS = 60_000;
@@ -122,17 +124,50 @@ export function recordFailure(rawKey: string, windowMs: number) {
     store(key, times.slice(-MAX_FAILURES_KEPT), windowMs, Number.POSITIVE_INFINITY, now);
 }
 
-export function beginAttempt(rawKey: string, maxParallel: number): number | null {
+type Waiter = { resolve: (others: number | null) => void; timer: ReturnType<typeof setTimeout> };
+const waiting: Map<string, Waiter[]> = ((globalState as unknown as { __harfWaiting?: Map<string, Waiter[]> }).__harfWaiting ??= new Map<string, Waiter[]>());
+
+export function beginAttempt(rawKey: string, maxParallel: number, maxQueue = 20, maxWaitMs = 3000): Promise<number | null> {
     const key = cap(rawKey);
     const running = inflight.get(key) ?? 0;
-    if (running >= maxParallel)
-        return null;
-    inflight.set(key, running + 1);
-    return running;
+    if (running < maxParallel) {
+        inflight.set(key, running + 1);
+        return Promise.resolve(running);
+    }
+    const queue = waiting.get(key) ?? [];
+    if (queue.length >= maxQueue)
+        return Promise.resolve(null);
+    return new Promise((resolve) => {
+        const waiter: Waiter = {
+            resolve,
+            timer: setTimeout(() => {
+                const list = waiting.get(key);
+                if (list) {
+                    const index = list.indexOf(waiter);
+                    if (index >= 0)
+                        list.splice(index, 1);
+                    if (list.length === 0)
+                        waiting.delete(key);
+                }
+                resolve(null);
+            }, maxWaitMs),
+        };
+        queue.push(waiter);
+        waiting.set(key, queue);
+    });
 }
 
 export function endAttempt(rawKey: string) {
     const key = cap(rawKey);
+    const queue = waiting.get(key);
+    const next = queue?.shift();
+    if (queue && queue.length === 0)
+        waiting.delete(key);
+    if (next) {
+        clearTimeout(next.timer);
+        next.resolve(inflight.get(key) ?? 0);
+        return;
+    }
     const running = (inflight.get(key) ?? 0) - 1;
     if (running <= 0)
         inflight.delete(key);
