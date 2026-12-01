@@ -1,5 +1,5 @@
 import { VOCABULARY, TOPICS, areSimilar } from "../src/lib/vocabulary";
-import { normalizeAnswer, transliterate, validateAnswer } from "../src/lib/transliteration/engine";
+import { LETTERS, normalizeAnswer, transliterate, validateAnswer } from "../src/lib/transliteration/engine";
 import { UNITS } from "../prisma/curriculum";
 import { buildCourse } from "../prisma/everyday";
 function fail(message: string): never {
@@ -62,6 +62,56 @@ for (const unit of UNITS) {
         }
     }
 }
+const glyphToLetter = new Map<string, string>();
+for (const letter of LETTERS) {
+    for (const form of [letter.isolated, letter.initial, letter.medial, letter.final])
+        glyphToLetter.set(form.replace(/ـ/g, ""), letter.name);
+}
+for (const [glyph, name] of [["أ", "alif"], ["إ", "alif"], ["آ", "alif"], ["ؤ", "waw"], ["ئ", "ya"], ["ى", "alif_maqsurah"], ["ء", "hamza"]])
+    glyphToLetter.set(glyph, name);
+const scriptLessons = buildCourse(UNITS).filter((unit) => UNITS.includes(unit)).flatMap((unit) => unit.lessons.map((lesson) => ({ where: `${unit.slug}/${lesson.slug}`, lesson })));
+const taughtAt = new Map<string, number>();
+scriptLessons.forEach(({ lesson }, index) => {
+    for (const ex of lesson.exercises) {
+        for (const key of ex.conceptKeys) {
+            const match = /^letter:([a-z_]+)$/.exec(key);
+            if (match && !taughtAt.has(match[1]))
+                taughtAt.set(match[1], index);
+        }
+    }
+});
+scriptLessons.forEach(({ where, lesson }, index) => {
+    for (const ex of lesson.exercises) {
+        const arabic = [ex.promptArabic, ...(ex.options ?? []), ...(ex.tokens ?? []), ...ex.correctAnswers, ...(ex.distractors ?? [])]
+            .filter((text): text is string => typeof text === "string" && /[\u0600-\u06FF]/.test(text))
+            .join("");
+        for (const char of arabic) {
+            const name = glyphToLetter.get(char);
+            if (name && (taughtAt.get(name) ?? Infinity) > index)
+                fail(`${where}: uses ${char} before it is taught`);
+        }
+    }
+});
+const letterRefs = new Map<string, number>();
+for (const { lesson } of scriptLessons) {
+    for (const ex of lesson.exercises) {
+        for (const key of new Set(ex.conceptKeys)) {
+            const match = /^letter:([a-z_]+)$/.exec(key);
+            if (match)
+                letterRefs.set(match[1], (letterRefs.get(match[1]) ?? 0) + 1);
+        }
+    }
+}
+let masteredByLessons = 0;
+for (const letter of LETTERS) {
+    let mastery = 0;
+    for (let i = 0; i < (letterRefs.get(letter.name) ?? 0); i++)
+        mastery = Math.min(1, mastery + (mastery < 0.3 ? 0.2 : 0.12));
+    if (mastery >= 0.8)
+        masteredByLessons += 1;
+}
+if (masteredByLessons < 28)
+    fail(`only ${masteredByLessons} letters can reach mastery from lessons, alphabet_master needs 28`);
 const idByMeaning = new Map(VOCABULARY.map((e) => [e.meaning, e.id]));
 const idByArabic = new Map(VOCABULARY.map((e) => [e.arabic, e.id]));
 function requireDistinct(where: string, ids: (string | undefined)[]) {

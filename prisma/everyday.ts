@@ -326,6 +326,7 @@ const ORDER = [
   "reading-words",
   "world",
   "advanced-marks",
+  "heavy-letters",
   "describing",
   "reduced-vowels",
   "sentences",
