@@ -63,7 +63,17 @@ async function createExercises(
   }
 }
 
+function guardProduction() {
+  const url = process.env.DATABASE_URL ?? "file:";
+  const production = process.env.NODE_ENV === "production" || !url.startsWith("file:");
+  if (production && process.env.ALLOW_RESEED !== "1") {
+    console.error("Refusing to seed: this deletes all progress and attempts. Set ALLOW_RESEED=1 to run it against this database.");
+    process.exit(1);
+  }
+}
+
 async function main() {
+  guardProduction();
   console.log("Seeding Harf…");
 
   await prisma.analyticsEvent.deleteMany();
@@ -184,7 +194,7 @@ async function main() {
       slug: "arabic-reading",
       title: "Arabic Reading",
       description:
-        "Learn to decode Arabic script into Latin sounds — from first letters to full passages.",
+        "Learn everyday Arabic words and phrases by meaning, then read the script — from first greetings to full passages.",
       order: 0,
       published: true,
     },
