@@ -1,4 +1,4 @@
-import { VOCABULARY, TOPICS } from "../src/lib/vocabulary";
+import { VOCABULARY, TOPICS, areSimilar } from "../src/lib/vocabulary";
 import { normalizeAnswer, transliterate, validateAnswer } from "../src/lib/transliteration/engine";
 import { UNITS } from "../prisma/curriculum";
 import { buildCourse } from "../prisma/everyday";
@@ -29,6 +29,46 @@ for (const entry of VOCABULARY) {
     if (!accepted.includes(engine))
         fail(`${entry.id}: engine says "${engine}", entry says "${entry.latin}"`);
 }
+const unassimilated = /^al-?(?:th|dh|sh|t|d|r|z|s|n)/;
+function requireAssimilated(where: string, answers: string[]) {
+    for (const answer of answers) {
+        for (const word of answer.toLowerCase().split(/\s+/)) {
+            if (unassimilated.test(word))
+                fail(`${where}: "${answer}" keeps the l before a sun letter`);
+        }
+    }
+}
+for (const entry of VOCABULARY) {
+    requireAssimilated(entry.id, [entry.latin, ...entry.alts]);
+}
+for (const unit of UNITS) {
+    for (const lesson of unit.lessons) {
+        for (const ex of lesson.exercises) {
+            if (ex.type === "type_transliteration" || ex.type === "arabic_to_latin_mc" || ex.type === "build_transliteration") {
+                requireAssimilated(`${unit.slug}/${lesson.slug}`, ex.correctAnswers);
+            }
+        }
+    }
+}
+const idByMeaning = new Map(VOCABULARY.map((e) => [e.meaning, e.id]));
+const idByArabic = new Map(VOCABULARY.map((e) => [e.arabic, e.id]));
+function requireDistinct(where: string, ids: (string | undefined)[]) {
+    const known = ids.filter((id): id is string => id !== undefined);
+    for (let i = 0; i < known.length; i++) {
+        for (let j = i + 1; j < known.length; j++) {
+            if (areSimilar(known[i], known[j]))
+                fail(`${where}: ${known[i]} and ${known[j]} are too close to share a question`);
+        }
+    }
+}
+function requireAnswerApart(where: string, answer: string | undefined, others: (string | undefined)[]) {
+    if (answer === undefined)
+        return;
+    for (const other of others) {
+        if (other !== undefined && areSimilar(answer, other))
+            fail(`${where}: ${answer} and ${other} are too close to share a question`);
+    }
+}
 const course = buildCourse(UNITS);
 const everyday = course.filter((unit) => !UNITS.includes(unit));
 let exerciseCount = 0;
@@ -46,11 +86,13 @@ for (const unit of everyday) {
                 const accepted = ex.correctAnswers.slice(1).map(normalizeAnswer);
                 if ((ex.distractors ?? []).some((d) => accepted.includes(normalizeAnswer(d))))
                     fail(`${where}: distractor matches an accepted answer for ${ex.promptArabic}`);
+                requireAnswerApart(where, idByMeaning.get(ex.correctAnswers[0]), (ex.distractors ?? []).map((m) => idByMeaning.get(m)));
             }
             else if (ex.type === "latin_to_arabic_mc") {
                 const options = ex.options ?? [];
                 if (options.length !== 4 || new Set(options).size !== 4 || !options.includes(ex.correctAnswers[0]))
                     fail(`${where}: bad options for ${ex.promptLatin}`);
+                requireAnswerApart(where, idByArabic.get(ex.correctAnswers[0]), options.filter((o) => o !== ex.correctAnswers[0]).map((o) => idByArabic.get(o)));
             }
             else if (ex.type === "matching") {
                 const pairs = ex.correctAnswers.map((a) => a.split("="));
@@ -58,6 +100,7 @@ for (const unit of everyday) {
                     fail(`${where}: bad matching pairs`);
                 if (new Set(pairs.map((pair) => pair[1])).size !== pairs.length)
                     fail(`${where}: duplicate matching meaning`);
+                requireDistinct(where, pairs.map((pair) => idByArabic.get(pair[0])));
                 const sides = new Set([...(ex.options ?? []), ...(ex.tokens ?? [])]);
                 if (sides.size !== pairs.length * 2)
                     fail(`${where}: matching sides overlap`);

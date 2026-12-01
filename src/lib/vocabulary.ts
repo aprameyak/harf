@@ -64,7 +64,7 @@ export const VOCABULARY: VocabEntry[] = [
     p("sentences", "in-morning", "فِي الصَّبَاحِ", "fii assabaahi", "in the morning", ["fi assabah"]),
     p("sentences", "read-book", "قَرَأَ الْكِتَابَ", "qaraʾa alkitaaba", "he read the book", ["qaraa alkitaaba", "qara'a alkitaaba"]),
     p("sentences", "under-tree", "تَحْتَ الشَّجَرَةِ", "tahta ashshajarati", "under the tree"),
-    p("sentences", "student-wrote", "كَتَبَ الطَّالِبُ", "kataba attaalibu", "the student wrote", ["kataba alttaalibu"]),
+    p("sentences", "student-wrote", "كَتَبَ الطَّالِبُ", "kataba attaalibu", "the student wrote"),
     p("sentences", "boy-went", "ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ", "dhahaba alwaladu ilaa almadrasati", "the boy went to the school", ["dhahaba alwaladu ila almadrasati"]),
     w("greetings", "marhaban", "مَرْحَبًا", "marhaban", "hello"),
     w("greetings", "ahlan", "أَهْلًا", "ahlan", "hi, welcome"),
@@ -74,10 +74,10 @@ export const VOCABULARY: VocabEntry[] = [
     w("greetings", "laa", "لَا", "laa", "no"),
     w("greetings", "tafaddal", "تَفَضَّلْ", "tafaddal", "please, go ahead", [], "Said to a man when offering something or inviting him in."),
     w("greetings", "mabruuk", "مَبْرُوك", "mabruuk", "congratulations"),
-    p("greetings", "salaam-alaykum", "السَّلَامُ عَلَيْكُمْ", "assalaamu alaykum", "peace be upon you", ["as-salaamu alaykum", "assalamu alaikum", "alsalaamu alaykum"], "The standard Muslim greeting, used across the Arabic-speaking world."),
-    p("greetings", "wa-alaykum", "وَعَلَيْكُمُ السَّلَام", "wa alaykumu assalaam", "and upon you, peace", ["wa alaykum assalaam", "wa alaikum assalam"], "The reply to assalaamu alaykum."),
+    p("greetings", "salaam-alaykum", "السَّلَامُ عَلَيْكُمْ", "assalaamu ʿalaykum", "peace be upon you", ["assalaamu alaykum", "as-salaamu alaykum", "assalamu alaikum"], "The standard Muslim greeting, used across the Arabic-speaking world."),
+    p("greetings", "wa-alaykum", "وَعَلَيْكُمُ السَّلَام", "wa ʿalaykumu assalaam", "and upon you, peace", ["wa alaykumu assalaam", "wa alaykum assalaam", "wa alaikum assalam"], "The reply to assalaamu alaykum."),
     p("greetings", "sabah-khayr", "صَبَاحُ الْخَيْرِ", "sabaahu alkhayri", "good morning", ["sabaah alkhayr", "sabah alkhair"]),
-    p("greetings", "sabah-nuur", "صَبَاحُ النُّورِ", "sabaahu annuuri", "good morning (reply)", ["sabaah annuur", "sabah alnur"], "Literally morning of light, the usual reply."),
+    p("greetings", "sabah-nuur", "صَبَاحُ النُّورِ", "sabaahu annuuri", "good morning (reply)", ["sabaah annuur"], "Literally morning of light, the usual reply."),
     p("greetings", "masaa-khayr", "مَسَاءُ الْخَيْرِ", "masaaʾu alkhayri", "good evening", ["masaa alkhayr", "masa alkhair"]),
     p("greetings", "maa-salaama", "مَعَ السَّلَامَةِ", "maʿa assalaamati", "goodbye", ["maa assalaama", "maa assalaamah", "ma assalama"], "Literally with safety."),
     p("greetings", "ilaa-liqaa", "إِلَى اللِّقَاءِ", "ilaa alliqaaʾi", "see you later", ["ilaa alliqaa", "ila alliqa"]),
@@ -117,7 +117,7 @@ export const VOCABULARY: VocabEntry[] = [
     w("food", "khubz", "خُبْز", "khubz", "bread"),
     w("food", "haliib", "حَلِيب", "haliib", "milk"),
     w("food", "qahwa", "قَهْوَة", "qahwa", "coffee", ["qahwah"]),
-    w("food", "shaay", "شَاي", "shaay", "tea", ["chai"]),
+    w("food", "shaay", "شَاي", "shaay", "tea"),
     w("food", "asiir", "عَصِير", "ʿasiir", "juice", ["asiir"]),
     w("food", "lahm", "لَحْم", "lahm", "meat"),
     w("food", "samak", "سَمَك", "samak", "fish"),
@@ -161,7 +161,7 @@ export const VOCABULARY: VocabEntry[] = [
     w("questions", "kayfa", "كَيْفَ", "kayfa", "how"),
     w("questions", "limaadhaa", "لِمَاذَا", "limaadhaa", "why", ["limadha"]),
     w("questions", "kam", "كَمْ", "kam", "how many"),
-    w("questions", "hal", "هَلْ", "hal", "question word for yes or no questions", [], "Placed at the start of a sentence to turn it into a yes or no question."),
+    w("questions", "hal", "هَلْ", "hal", "yes or no question word", [], "Placed at the start of a sentence to turn it into a yes or no question."),
     w("questions", "hadhaa", "هَذَا", "hadhaa", "this (masculine)", ["hadha"]),
     w("questions", "hadhihi", "هَذِهِ", "hadhihi", "this (feminine)"),
     w("questions", "hunaa", "هُنَا", "hunaa", "here"),
@@ -176,11 +176,11 @@ export const VOCABULARY: VocabEntry[] = [
     p("questions", "hal-taalib", "هَلْ أَنْتَ طَالِب", "hal anta taalib", "are you a student?", ["hal anta talib"], "Said to a man."),
     w("days", "ahad", "الْأَحَد", "alahad", "Sunday", ["al-ahad"]),
     w("days", "ithnayn", "الإِثْنَيْن", "alithnayn", "Monday", ["al-ithnayn"]),
-    w("days", "thulaathaa", "الثُّلَاثَاء", "aththulaathaa'", "Tuesday", ["althulaathaa", "ath-thulaathaa", "aththulatha"]),
-    w("days", "arbiaa", "الْأَرْبِعَاء", "alarbiʿaa'", "Wednesday", ["alarbiaa", "al-arbiʿaa", "alarbia"]),
+    w("days", "thulaathaa", "الثُّلَاثَاء", "aththulaathaa", "Tuesday", ["aththulaathaaʾ", "ath-thulaathaa", "aththulatha"]),
+    w("days", "arbiaa", "الْأَرْبِعَاء", "alarbiʿaa", "Wednesday", ["alarbiʿaaʾ", "alarbiaa", "al-arbiʿaa", "alarbia"]),
     w("days", "khamiis", "الْخَمِيس", "alkhamiis", "Thursday", ["al-khamiis"]),
     w("days", "jumua", "الْجُمُعَة", "aljumuʿa", "Friday", ["aljumua", "al-jumuʿa", "aljumuah"]),
-    w("days", "sabt", "السَّبْت", "assabt", "Saturday", ["alsabt", "as-sabt"]),
+    w("days", "sabt", "السَّبْت", "assabt", "Saturday", ["as-sabt"]),
     w("time", "yawm", "يَوْم", "yawm", "day"),
     w("time", "layl", "لَيْل", "layl", "night"),
     w("time", "sabaah", "صَبَاح", "sabaah", "morning"),
@@ -256,7 +256,23 @@ export const VOCABULARY: VocabEntry[] = [
     p("sentences", "alyawm-jumua", "الْيَوْمُ الْجُمُعَة", "alyawmu aljumuʿa", "today is Friday", ["alyawmu aljumua"]),
     p("sentences", "ghadan-ahad", "غَدًا الْأَحَد", "ghadan alahad", "tomorrow is Sunday"),
 ];
-const SIMILAR_IDS: string[][] = [["marhaban", "ahlan"]];
+const SIMILAR_IDS: string[][] = [
+    ["marhaban", "ahlan", "ahlan-wa-sahlan"],
+    ["ibn", "walad", "tifl"],
+    ["ibna", "bint", "tifl"],
+    ["sabah-khayr", "sabah-nuur"],
+    ["fahima", "arafa"],
+];
+const CATEGORY_IDS: Record<string, string[]> = {
+    faakiha: ["tuffaah", "mawz", "burtuqaal", "tamr"],
+    taam: VOCABULARY.filter((e) => e.topic === "food" && e.id !== "taam").map((e) => e.id),
+};
+export function isCategoryWord(id: string): boolean {
+    return id in CATEGORY_IDS;
+}
 export function areSimilar(a: string, b: string): boolean {
-    return SIMILAR_IDS.some((group) => group.includes(a) && group.includes(b));
+    return (SIMILAR_IDS.some((group) => group.includes(a) && group.includes(b)) ||
+        CATEGORY_IDS[a]?.includes(b) ||
+        CATEGORY_IDS[b]?.includes(a) ||
+        false);
 }
