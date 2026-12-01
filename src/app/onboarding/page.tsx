@@ -24,12 +24,20 @@ const OPTIONS = [
 export default function OnboardingPage() {
     const [selected, setSelected] = useState<string>("none");
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
     const router = useRouter();
     async function start() {
         setLoading(true);
-        await completeOnboarding(selected);
-        router.push("/learn");
-        router.refresh();
+        setError(null);
+        try {
+            await completeOnboarding(selected);
+            router.push("/learn");
+            router.refresh();
+        }
+        catch {
+            setError("Could not finish setup. Check your connection and try again.");
+            setLoading(false);
+        }
     }
     return (<div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col px-4 py-10">
       <Brand className="mb-10"/>
@@ -53,5 +61,6 @@ export default function OnboardingPage() {
       <button type="button" className="btn btn-primary focus-ring mt-8" disabled={loading} onClick={start}>
         {loading ? "Setting up…" : "Start first lesson"}
       </button>
+      {error && (<p role="alert" className="mt-3 text-sm text-error">{error}</p>)}
     </div>);
 }

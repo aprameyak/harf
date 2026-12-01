@@ -60,6 +60,18 @@ export function AdminClient({ course, concepts, }: {
     const exercise = lesson?.exercises.find((e) => e.id === selectedExerciseId) ??
         lesson?.exercises[0];
     const [message, setMessage] = useState("");
+    const [failed, setFailed] = useState(false);
+    async function run(action: () => Promise<unknown>, done: string) {
+        try {
+            await action();
+            setFailed(false);
+            setMessage(done);
+        }
+        catch {
+            setFailed(true);
+            setMessage("Could not save. Check the fields and try again.");
+        }
+    }
     const [preview, setPreview] = useState(false);
     const [lessonForm, setLessonForm] = useState({
         title: "",
@@ -105,7 +117,7 @@ export function AdminClient({ course, concepts, }: {
     async function saveLesson(existing?: Lesson) {
         if (!unit)
             return;
-        await adminUpsertLesson({
+        await run(() => adminUpsertLesson({
             id: existing?.id,
             unitId: unit.id,
             ...lessonForm,
@@ -116,18 +128,16 @@ export function AdminClient({ course, concepts, }: {
             xpReward: existing ? existing.xpReward : lessonForm.xpReward,
             estimatedMin: existing ? existing.estimatedMin : lessonForm.estimatedMin,
             published: existing ? existing.published : lessonForm.published,
-        });
-        setMessage("Lesson saved — refresh to see updates");
+        }), "Lesson saved — refresh to see updates");
     }
     async function saveExercise() {
         if (!lesson)
             return;
-        await adminUpsertExercise({
+        await run(() => adminUpsertExercise({
             id: selectedExerciseId || undefined,
             lessonId: lesson.id,
             ...exForm,
-        });
-        setMessage("Exercise saved — refresh to see updates");
+        }), "Exercise saved — refresh to see updates");
     }
     const previewDto: ExerciseDTO | null = preview
         ? {
@@ -158,11 +168,14 @@ export function AdminClient({ course, concepts, }: {
               Stage {u.stage} · {u.lessons.length} lessons
             </span>
           </button>))}
-        <NewUnitForm courseId={course.id} onDone={() => setMessage("Unit created — refresh")}/>
+        <NewUnitForm courseId={course.id} onDone={() => {
+            setFailed(false);
+            setMessage("Unit created — refresh");
+        }}/>
       </aside>
 
       <div className="space-y-6">
-        {message && (<p className="rounded-xl bg-teal-soft px-3 py-2 text-sm text-teal-deep">
+        {message && (<p role={failed ? "alert" : "status"} className={failed ? "rounded-xl bg-[var(--error-soft)] px-3 py-2 text-sm text-error" : "rounded-xl bg-teal-soft px-3 py-2 text-sm text-teal-deep"}>
             {message}
           </p>)}
 
@@ -170,7 +183,7 @@ export function AdminClient({ course, concepts, }: {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">{unit.title}</h2>
               <button type="button" className="btn btn-secondary text-sm" onClick={async () => {
-                await adminUpsertUnit({
+                await run(() => adminUpsertUnit({
                     id: unit.id,
                     courseId: course.id,
                     slug: unit.slug,
@@ -179,8 +192,7 @@ export function AdminClient({ course, concepts, }: {
                     stage: unit.stage,
                     order: unit.order,
                     published: !unit.published,
-                });
-                setMessage("Unit publish toggled — refresh");
+                }), "Unit publish toggled — refresh");
             }}>
                 {unit.published ? "Unpublish unit" : "Publish unit"}
               </button>
@@ -221,8 +233,7 @@ export function AdminClient({ course, concepts, }: {
 
             {lesson && (<div className="mt-3">
                 <button type="button" className="text-sm text-teal hover:underline" onClick={async () => {
-                    await adminToggleLessonPublish(lesson.id, !lesson.published);
-                    setMessage("Lesson publish toggled — refresh");
+                    await run(() => adminToggleLessonPublish(lesson.id, !lesson.published), "Lesson publish toggled — refresh");
                 }}>
                   Toggle publish for “{lesson.title}”
                 </button>
@@ -309,24 +320,32 @@ function NewUnitForm({ courseId, onDone, }: {
     onDone: () => void;
 }) {
     const [title, setTitle] = useState("");
+    const [error, setError] = useState("");
     return (<div className="mt-4 space-y-2 rounded-xl border border-dashed border-black/15 p-3">
       <input placeholder="New unit title" className="w-full rounded-lg border border-black/10 px-2 py-1.5 text-sm" value={title} onChange={(e) => setTitle(e.target.value)}/>
       <button type="button" className="btn btn-secondary w-full text-xs" onClick={async () => {
             if (!title.trim())
                 return;
-            await adminUpsertUnit({
-                courseId,
-                slug: title.toLowerCase().replace(/\s+/g, "-"),
-                title,
-                description: title,
-                stage: 1,
-                order: 99,
-                published: false,
-            });
-            setTitle("");
-            onDone();
+            try {
+                await adminUpsertUnit({
+                    courseId,
+                    slug: title.toLowerCase().replace(/\s+/g, "-"),
+                    title,
+                    description: title,
+                    stage: 1,
+                    order: 99,
+                    published: false,
+                });
+                setError("");
+                setTitle("");
+                onDone();
+            }
+            catch {
+                setError("Could not add the unit. Use letters, numbers and spaces in the title.");
+            }
         }}>
         Add unit
       </button>
+      {error && (<p role="alert" className="text-xs text-error">{error}</p>)}
     </div>);
 }
