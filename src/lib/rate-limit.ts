@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 type Entry = { times: number[]; windowMs: number };
 export type Reservation = { slots: { key: string; at: number }[] };
 
@@ -116,7 +115,16 @@ export function clientIp(headers: Headers): string | null {
     return null;
 }
 
+function fnv1a(input: string, seed: number): string {
+    let hash = seed >>> 0;
+    for (let i = 0; i < input.length; i++) {
+        hash ^= input.charCodeAt(i);
+        hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    return hash.toString(16).padStart(8, "0");
+}
+
 export function fingerprint(headers: Headers): string {
     const raw = `${headers.get("user-agent") ?? ""}|${headers.get("accept-language") ?? ""}`;
-    return createHash("sha256").update(raw).digest("hex").slice(0, 32);
+    return [2166136261, 3339675911, 1013904223, 2654435761].map((seed) => fnv1a(raw, seed)).join("");
 }
