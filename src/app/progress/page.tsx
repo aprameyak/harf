@@ -90,12 +90,13 @@ export default async function ProgressPage({ searchParams, }: {
         id: m.id,
         title: m.concept.title,
         arabic: m.concept.arabic,
+        playable: Boolean(m.concept.arabic && m.concept.latin),
         incorrect: m.incorrectCount,
         mastery: m.mastery,
         total: m.correctCount + m.incorrectCount,
         accuracy: m.correctCount / Math.max(1, m.correctCount + m.incorrectCount),
     }))
-        .filter((m) => m.incorrect > 0 && m.mastery < WEAK_MASTERY)
+        .filter((m) => m.playable && m.incorrect > 0 && m.mastery < WEAK_MASTERY)
         .sort((a, b) => a.accuracy - b.accuracy || b.incorrect - a.incorrect)
         .slice(0, 5);
     const reviewDue = await getReviewDueCount(user.id);
@@ -183,7 +184,7 @@ export default async function ProgressPage({ searchParams, }: {
           <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
             {letterMastery.map(({ letter, score }) => {
             const label = masteryLabel(score);
-            return (<Link key={letter.id} href={`/progress?letter=${letter.name}`} className={cn("focus-ring flex aspect-square flex-col items-center justify-center rounded-2xl transition", label === "not_learned" && "bg-stone-200 text-stone-500", label === "learning" && "bg-amber-100 text-amber-900 ring-1 ring-amber-300", label === "strong" && "bg-teal-100 text-teal-900 ring-1 ring-teal-300", label === "mastered" && "bg-teal-600 text-white", selected?.letter.id === letter.id && "ring-2 ring-offset-2 ring-teal")} aria-label={`${letter.name}, ${label.replaceAll("_", " ")}`}>
+            return (<Link key={letter.id} href={`/progress?letter=${letter.name}`} className={cn("focus-ring flex aspect-square flex-col items-center justify-center rounded-2xl transition", label === "not_learned" && "bg-stone-200 text-stone-700", label === "learning" && "bg-amber-100 text-amber-900 ring-1 ring-amber-300", label === "strong" && "bg-teal-100 text-teal-900 ring-1 ring-teal-300", label === "mastered" && "bg-teal-600 text-white", selected?.letter.id === letter.id && "ring-2 ring-offset-2 ring-teal")} aria-label={`${letter.name}, ${label.replaceAll("_", " ")}`}>
                   <span className="arabic text-2xl leading-none">{letter.isolated}</span>
                   <span className="mt-1 text-[10px] font-medium opacity-80">
                     {letter.latin}

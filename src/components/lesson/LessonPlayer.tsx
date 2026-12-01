@@ -156,7 +156,13 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
 
       {error && (<p role="alert" className="mt-4 text-center text-sm font-medium text-error">{error}</p>)}
 
-      {waiting && (<div className="mt-6">
+      {waiting && lastCorrect === null && !error && (<div className="mt-6">
+          <button type="button" className="btn btn-primary focus-ring w-full" disabled>
+            Saving…
+          </button>
+        </div>)}
+
+      {waiting && lastCorrect !== null && (<div className="mt-6">
           <button type="button" className="btn btn-primary focus-ring w-full" onClick={continueLesson} disabled={busy}>
             {index < exercises.length - 1
                 ? lastCorrect

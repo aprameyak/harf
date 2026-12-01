@@ -112,7 +112,7 @@ export default async function LearnPage() {
             <p className="font-semibold text-amber-900">
               {reviewDue} skill{reviewDue === 1 ? "" : "s"} need review
             </p>
-            <p className="mt-1 text-sm text-amber-800/80">
+            <p className="mt-1 text-sm text-amber-900">
               Quick practice keeps weak letters from fading.
             </p>
             <Link href="/review" className="btn btn-secondary focus-ring mt-3 w-full border-amber-200 bg-white">

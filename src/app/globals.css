@@ -15,6 +15,7 @@
   --error-soft: #f8e6e3;
   --success-soft: #e3f2ea;
   --ring: #1a6b5a;
+  --color-teal-600: #0f766e;
 }
 
 :root[data-theme="indigo"] {
@@ -40,7 +41,7 @@
   --error-soft: #ffedd5;
   --color-teal-100: #ffe4e6;
   --color-teal-300: #fda4af;
-  --color-teal-600: #e11d48;
+  --color-teal-600: #be123c;
   --color-teal-800: #9f1239;
   --color-teal-900: #881337;
 }
