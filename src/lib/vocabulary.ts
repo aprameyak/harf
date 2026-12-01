@@ -75,7 +75,7 @@ export const VOCABULARY: VocabEntry[] = [
     w("greetings", "tafaddal", "تَفَضَّلْ", "tafaddal", "please, go ahead", [], "Said to a man when offering something or inviting him in."),
     w("greetings", "mabruuk", "مَبْرُوك", "mabruuk", "congratulations"),
     p("greetings", "salaam-alaykum", "السَّلَامُ عَلَيْكُمْ", "assalaamu ʿalaykum", "peace be upon you", ["assalaamu alaykum", "as-salaamu alaykum", "assalamu alaikum"], "The standard Muslim greeting, used across the Arabic-speaking world."),
-    p("greetings", "wa-alaykum", "وَعَلَيْكُمُ السَّلَام", "wa ʿalaykumu assalaam", "and upon you, peace", ["wa alaykumu assalaam", "wa alaykum assalaam", "wa alaikum assalam"], "The reply to assalaamu alaykum."),
+    p("greetings", "wa-alaykum", "وَعَلَيْكُمُ السَّلَام", "wa ʿalaykumu assalaam", "and upon you, peace", ["wa alaykumu assalaam", "wa alaykum assalaam", "wa alaikum assalam"], "The reply to assalaamu ʿalaykum."),
     p("greetings", "sabah-khayr", "صَبَاحُ الْخَيْرِ", "sabaahu alkhayri", "good morning", ["sabaah alkhayr", "sabah alkhair"]),
     p("greetings", "sabah-nuur", "صَبَاحُ النُّورِ", "sabaahu annuuri", "good morning (reply)", ["sabaah annuur"], "Literally morning of light, the usual reply."),
     p("greetings", "masaa-khayr", "مَسَاءُ الْخَيْرِ", "masaaʾu alkhayri", "good evening", ["masaa alkhayr", "masa alkhair"]),
