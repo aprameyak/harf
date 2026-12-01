@@ -1,4 +1,4 @@
-import { VOCABULARY, type VocabEntry } from "../src/lib/vocabulary";
+import { VOCABULARY, areSimilar, type VocabEntry } from "../src/lib/vocabulary";
 import { normalizeAnswer } from "../src/lib/transliteration/engine";
 import type { ExInput } from "./seed-types";
 import type { LessonDef, UnitDef } from "./curriculum";
@@ -17,6 +17,8 @@ type UnitPlan = {
   stage: number;
   lessons: LessonPlan[];
 };
+
+const MASCULINE_TOPICS = new Set(["describing", "colors"]);
 
 const byId = new Map(VOCABULARY.map((entry) => [entry.id, entry]));
 
@@ -41,7 +43,7 @@ function distractors(entry: VocabEntry, pool: VocabEntry[], key: (e: VocabEntry)
   const own = normalizeAnswer(key(entry));
   const fromPool = (list: VocabEntry[]) =>
     list
-      .filter((e) => e.id !== entry.id && e.kind === entry.kind && normalizeAnswer(key(e)) !== own)
+      .filter((e) => e.id !== entry.id && e.kind === entry.kind && !areSimilar(entry.id, e.id) && normalizeAnswer(key(e)) !== own)
       .sort((a, b) => weight(entry.id, a.id) - weight(entry.id, b.id));
   const picked: VocabEntry[] = [];
   const seen = new Set<string>([own]);
@@ -57,7 +59,8 @@ function distractors(entry: VocabEntry, pool: VocabEntry[], key: (e: VocabEntry)
 
 function introText(entry: VocabEntry): string {
   const line = `${entry.latin} means "${entry.meaning}".`;
-  return entry.note ? `${line}\n${entry.note}` : line;
+  const note = entry.note ?? (MASCULINE_TOPICS.has(entry.topic) ? "This is the masculine form." : undefined);
+  return note ? `${line}\n${note}` : line;
 }
 
 function buildLesson(plan: LessonPlan, unitPool: VocabEntry[]): LessonDef {
@@ -163,11 +166,11 @@ const PLANS: Record<string, UnitPlan> = {
     description: "Say hello, give thanks and introduce yourself.",
     stage: 0,
     lessons: [
-      { slug: "hello-and-thanks", title: "Hello and thank you", description: "The first words to say to anyone.", ids: ["marhaban", "ahlan", "shukran", "afwan"] },
+      { slug: "hello-and-thanks", title: "Hello and thank you", description: "The first words to say to anyone.", ids: ["marhaban", "shukran", "afwan"] },
       { slug: "yes-and-no", title: "Yes, no and congratulations", description: "Short replies you will use constantly.", ids: ["naam", "laa", "tafaddal", "mabruuk"] },
       { slug: "salaam", title: "Peace be upon you", description: "The greeting and its reply, plus good morning.", ids: ["salaam-alaykum", "wa-alaykum", "sabah-khayr", "sabah-nuur"] },
       { slug: "evening-and-goodbye", title: "Evening and goodbye", description: "Ways to end a day or a conversation.", ids: ["masaa-khayr", "tusbih", "maa-salaama", "ilaa-liqaa"] },
-      { slug: "how-are-you", title: "How are you?", description: "Ask after someone and answer back.", ids: ["kayfa-haaluka", "ana-bikhayr", "ahlan-wa-sahlan", "shukran-jaziilan"] },
+      { slug: "how-are-you", title: "How are you?", description: "Ask after someone and answer back.", ids: ["kayfa-haaluka", "ana-bikhayr", "ahlan", "ahlan-wa-sahlan", "shukran-jaziilan"] },
       { slug: "your-name", title: "Your name", description: "Ask politely and say who you are.", ids: ["min-fadlika", "maa-ismuka", "ismii-ahmad"] },
     ],
   },
