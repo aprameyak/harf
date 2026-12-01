@@ -341,7 +341,7 @@ export function normalizeAnswer(input: string): string {
         .replace(/ẓ/g, "z")
         .replace(/ʿ/g, "")
         .replace(/ʾ/g, "")
-        .replace(/'|ʼ|ˈ/g, "")
+        .replace(/['ʼˈ’‘`ʻ]/g, "")
         .replace(/-/g, "");
 }
 export type Token = {
@@ -456,6 +456,14 @@ function transliterateWord(arabic: string): string {
             return "ii";
         return null;
     };
+    const isArticleAt = (index: number) => {
+        if (tokens[index]?.kind !== "consonant" || tokens[index].letter.name !== "alif")
+            return false;
+        if (letterName(tokens[index + 1]) !== "lam")
+            return false;
+        const third = tokens[index + 2];
+        return third?.kind === "sukun" || (third?.kind === "consonant" && tokens[index + 3]?.kind === "shadda");
+    };
     while (i < tokens.length) {
         const t = tokens[i];
         if (t.kind === "consonant") {
@@ -474,7 +482,7 @@ function transliterateWord(arabic: string): string {
                 continue;
             }
             if (t.letter.name === "alif" && letterName(next) === "lam") {
-                out += "a";
+                out += tokens[i - 1]?.kind === "vowel" ? "" : "a";
                 afterArticle = true;
                 i += 1;
                 continue;
@@ -510,6 +518,12 @@ function transliterateWord(arabic: string): string {
                 i += after?.kind === "vowel" || after?.kind === "tanween" ? 3 : 2;
                 continue;
             }
+            if (i === 0 && next?.kind === "vowel" && next.latin === "a" && isArticleAt(i + 2)) {
+                out += base + "a";
+                afterArticle = true;
+                i += 3;
+                continue;
+            }
             if (next?.kind === "vowel") {
                 const long = longVowelAt(next.latin, after, tokens[i + 3]);
                 if (long) {
@@ -523,7 +537,7 @@ function transliterateWord(arabic: string): string {
             }
             if (next?.kind === "tanween") {
                 out += base + next.latin;
-                const skipsCarrier = next.latin === "an" && letterName(after) === "alif";
+                const skipsCarrier = next.latin === "an" && (letterName(after) === "alif" || letterName(after) === "alif_maqsurah");
                 i += skipsCarrier ? 3 : 2;
                 continue;
             }
