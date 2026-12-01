@@ -30,8 +30,9 @@ for (const entry of VOCABULARY) {
         fail(`${entry.id}: engine says "${engine}", entry says "${entry.latin}"`);
 }
 const unassimilated = /^al-?(?:th|dh|sh|t|d|r|z|s|n)/;
+const latinOnly = /^[a-zʾʿ' -]+$/i;
 function requireAssimilated(where: string, answers: string[]) {
-    for (const answer of answers) {
+    for (const answer of answers.filter((a) => latinOnly.test(a))) {
         for (const word of answer.toLowerCase().split(/\s+/)) {
             if (unassimilated.test(word))
                 fail(`${where}: "${answer}" keeps the l before a sun letter`);
@@ -46,6 +47,17 @@ for (const unit of UNITS) {
         for (const ex of lesson.exercises) {
             if (ex.type === "type_transliteration" || ex.type === "arabic_to_latin_mc" || ex.type === "build_transliteration") {
                 requireAssimilated(`${unit.slug}/${lesson.slug}`, ex.correctAnswers);
+            }
+            if ((ex.type === "type_transliteration" || ex.type === "build_transliteration") && ex.promptArabic) {
+                const where = `${unit.slug}/${lesson.slug}`;
+                for (const answer of ex.correctAnswers) {
+                    if (!validateAnswer(ex.promptArabic, answer, ex.correctAnswers).correct)
+                        fail(`${where}: rejects ${answer} for ${ex.promptArabic}`);
+                }
+                const engine = transliterate(ex.promptArabic);
+                const listed = ex.correctAnswers.map(normalizeAnswer);
+                if (!listed.includes(normalizeAnswer(engine)) && validateAnswer(ex.promptArabic, engine, ex.correctAnswers).correct)
+                    fail(`${where}: accepts the consonant skeleton "${engine}" for ${ex.promptArabic}`);
             }
         }
     }

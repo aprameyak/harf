@@ -438,7 +438,14 @@ export function tokenize(arabic: string): Token[] {
     }
     return tokens;
 }
+const IRREGULAR_WORDS: Record<string, string> = {
+    "أُولَئِكَ": "ulaaʾika",
+    "أُولَٰئِكَ": "ulaaʾika",
+};
 function transliterateWord(arabic: string): string {
+    const irregular = IRREGULAR_WORDS[arabic];
+    if (irregular)
+        return irregular;
     const tokens = tokenize(arabic);
     let out = "";
     let i = 0;
@@ -515,7 +522,10 @@ function transliterateWord(arabic: string): string {
                     continue;
                 }
                 out += base + base + vowel;
-                i += after?.kind === "vowel" || after?.kind === "tanween" ? 3 : 2;
+                const skipsCarrier = after?.kind === "tanween" &&
+                    after.latin === "an" &&
+                    (letterName(tokens[i + 3]) === "alif" || letterName(tokens[i + 3]) === "alif_maqsurah");
+                i += after?.kind === "vowel" || after?.kind === "tanween" ? (skipsCarrier ? 4 : 3) : 2;
                 continue;
             }
             if (i === 0 && next?.kind === "vowel" && next.latin === "a" && isArticleAt(i + 2)) {
@@ -597,11 +607,33 @@ export type ValidationResult = {
     normalizedExpected: string[];
     feedback?: string;
 };
+function isFullyVowelled(arabic: string): boolean {
+    return arabic.split(/\s+/).filter(Boolean).every((word) => {
+        const tokens = tokenize(word);
+        return tokens.every((token, index) => {
+            if (token.kind !== "consonant" || token.madda)
+                return true;
+            const next = tokens[index + 1];
+            if (next && next.kind !== "consonant" && next.kind !== "unknown")
+                return true;
+            if (index === tokens.length - 1)
+                return true;
+            const previous = tokens[index - 1];
+            const name = token.letter.name;
+            if (name === "alif" && next?.kind === "consonant" && next.letter.name === "lam")
+                return true;
+            if (name === "lam" && previous?.kind === "consonant" && previous.letter.name === "alif")
+                return true;
+            const carrier = name === "alif" || name === "alif_maqsurah" || name === "waw" || name === "ya";
+            return carrier && previous?.kind === "vowel";
+        });
+    });
+}
 export function validateAnswer(arabic: string | null | undefined, userAnswer: string, acceptedAnswers: string[]): ValidationResult {
     const normalizedUser = normalizeAnswer(userAnswer);
     const expected = [
         ...acceptedAnswers,
-        ...(arabic ? [transliterate(arabic)] : []),
+        ...(arabic && isFullyVowelled(arabic) ? [transliterate(arabic)] : []),
     ].map(normalizeAnswer);
     const uniqueExpected = [...new Set(expected.filter(Boolean))];
     const correct = uniqueExpected.includes(normalizedUser);

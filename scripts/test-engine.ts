@@ -38,3 +38,19 @@ assert(validateAnswer("قُرْآن", "qur’aan", []).correct, "curly apostroph
 assert(validateAnswer("قُرْآن", "qur`aan", []).correct, "backtick");
 assert(validateAnswer("قُرْآن", "qurʻaan", []).correct, "modifier turned comma");
 console.log("Transliteration engine tests passed.");
+const reducedVowels = [
+    ["كتاب", "kitaab", "ktaab"],
+    ["قلم", "qalam", "qlm"],
+    ["باب", "baab", "bb"],
+    ["نور", "nuur", "nr"],
+    ["سلام", "salaam", "slaam"],
+    ["كتب", "kataba", "ktb"],
+    ["مدرسة", "madrasa", "mdrsa"],
+];
+for (const [arabic, accepted, skeleton] of reducedVowels) {
+    assert(validateAnswer(arabic, accepted, [accepted]).correct, `accepts ${accepted}`);
+    assert(!validateAnswer(arabic, skeleton, [accepted]).correct, `rejects skeleton ${skeleton}`);
+}
+assert(!validateAnswer("كتب", "ktb", ["kataba", "kutub"]).correct, "ktb is not a reading of كتب");
+assert(transliterate("جِدًّا") === "jiddan", "shadda before fathatan");
+assert(transliterate("أُولَئِكَ") === "ulaaʾika", "ulaaʾika");
