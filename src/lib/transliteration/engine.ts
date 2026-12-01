@@ -189,7 +189,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ẓ",
         alts: ["z", "Z", "dh"],
         family: "ta_emph",
-        note: "A heavier 'dh/z'. Dot above ṭāʾ shape.",
+        note: "A heavy 'dh', the partner of ذ. Many speakers say it as a heavy z. Dot above ṭāʾ shape.",
     },
     {
         name: "ayn",
@@ -200,7 +200,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ʿ",
         alts: ["'", "a", "3"],
         family: "ayn",
-        note: "A throaty catch. We write it as ʿ.",
+        note: "A deep, squeezed sound from the throat. We write it as ʿ.",
     },
     {
         name: "ghayn",

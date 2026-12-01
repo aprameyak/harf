@@ -166,7 +166,7 @@ export const UNITS: UnitDef[] = [
         xpReward: 18,
         conceptKeys: ["letter:fa", "letter:qaf", "letter:waw", "letter:ya", "letter:ha_light"],
         exercises: [
-          { type: "intro", promptArabic: "ف ق", promptText: "ف = f (one dot)\nق = q (two dots) — a deeper k from the throat.", correctAnswers: ["continue"], conceptKeys: ["letter:fa", "letter:qaf"] },
+          { type: "intro", promptArabic: "ف ق", promptText: "ف = f (one dot)\nق = q (two dots) — a k said further back in the mouth.", correctAnswers: ["continue"], conceptKeys: ["letter:fa", "letter:qaf"] },
           { type: "intro", promptArabic: "و ي ه", promptText: "و = w\nي = y\nه = h", correctAnswers: ["continue"], conceptKeys: ["letter:waw", "letter:ya", "letter:ha_light"] },
           { type: "similar_letter", promptText: "Which is q?", promptLatin: "q", correctAnswers: ["ق"], options: ["ف", "ق", "ك"], explanation: "ق has two dots. ف has one. ك looks different.", conceptKeys: ["letter:qaf", "letter:fa"] },
           { type: "arabic_to_latin_mc", promptArabic: "ف", correctAnswers: ["f"], distractors: ["q", "b", "m"], conceptKeys: ["letter:fa"] },
@@ -532,7 +532,7 @@ export const UNITS: UnitDef[] = [
   {
     slug: "heavy-letters",
     title: "Heavy and Throat Letters",
-    description: "ص ض ط ظ ع غ: the last six letters of the alphabet.",
+    description: "ص ض ط ظ ع غ: the last six new letters in this course.",
     stage: 8,
     lessons: [
       {
@@ -541,7 +541,7 @@ export const UNITS: UnitDef[] = [
         description: "Two heavy letters: a heavy s and a heavy d.",
         conceptKeys: ["letter:sad", "letter:dad"],
         exercises: [
-          { type: "intro", promptArabic: "ص", promptText: "ص is a heavy s. Say it with the tongue pulled back and the mouth rounded. We write it as s: صَبَاح is sabaah, morning.", correctAnswers: ["continue"], conceptKeys: ["letter:sad", "letter:sad:isolated"] },
+          { type: "intro", promptArabic: "ص", promptText: "ص is a heavy s. Say it with the back of the tongue raised. We write it as s: صَبَاح is sabaah, morning.", correctAnswers: ["continue"], conceptKeys: ["letter:sad", "letter:sad:isolated"] },
           { type: "intro", promptArabic: "ض", promptText: "ض is a heavy d, said the same way. It looks like ص with a dot above. We write it as d: تَفَضَّلْ is tafaddal.", correctAnswers: ["continue"], conceptKeys: ["letter:dad", "letter:dad:isolated"] },
           { type: "arabic_to_latin_mc", promptArabic: "ص", correctAnswers: ["s"], distractors: ["sh", "z", "th"], explanation: "ص is a heavy s", conceptKeys: ["letter:sad"] },
           { type: "arabic_to_latin_mc", promptArabic: "ض", correctAnswers: ["d"], distractors: ["t", "z", "dh"], explanation: "ض is a heavy d", conceptKeys: ["letter:dad"] },
@@ -556,19 +556,19 @@ export const UNITS: UnitDef[] = [
       {
         slug: "ta-za",
         title: "ط and ظ",
-        description: "A heavy t and a heavy z.",
+        description: "A heavy t and a heavy dh.",
         conceptKeys: ["letter:ta_emphatic", "letter:za_emphatic"],
         exercises: [
           { type: "intro", promptArabic: "ط", promptText: "ط is a heavy t, said with the tongue pulled back. We write it as t: طَالِب is taalib, student.", correctAnswers: ["continue"], conceptKeys: ["letter:ta_emphatic", "letter:ta_emphatic:isolated"] },
-          { type: "intro", promptArabic: "ظ", promptText: "ظ is a heavy z, and it looks like ط with a dot above. We write it as z: ظُهْر is zuhr, noon.", correctAnswers: ["continue"], conceptKeys: ["letter:za_emphatic", "letter:za_emphatic:isolated"] },
+          { type: "intro", promptArabic: "ظ", promptText: "ظ is a heavy dh, the heavy partner of ذ, and many speakers say it as a heavy z. It looks like ط with a dot above. We write it as dh: ظُهْر is dhuhr, noon.", correctAnswers: ["continue"], conceptKeys: ["letter:za_emphatic", "letter:za_emphatic:isolated"] },
           { type: "arabic_to_latin_mc", promptArabic: "ط", correctAnswers: ["t"], distractors: ["k", "d", "s"], explanation: "ط is a heavy t", conceptKeys: ["letter:ta_emphatic"] },
-          { type: "arabic_to_latin_mc", promptArabic: "ظ", correctAnswers: ["z"], distractors: ["r", "s", "d"], explanation: "ظ is a heavy z", conceptKeys: ["letter:za_emphatic"] },
+          { type: "arabic_to_latin_mc", promptArabic: "ظ", correctAnswers: ["dh", "z"], distractors: ["r", "s", "d"], explanation: "ظ is a heavy dh (some say z)", conceptKeys: ["letter:za_emphatic"] },
           { type: "latin_to_arabic_mc", promptLatin: "heavy t", promptText: "Which letter is the heavy t?", correctAnswers: ["ط"], options: ["ط", "ت", "ث", "ض"], conceptKeys: ["letter:ta_emphatic"] },
-          { type: "latin_to_arabic_mc", promptLatin: "heavy z", promptText: "Which letter is the heavy z?", correctAnswers: ["ظ"], options: ["ظ", "ز", "ذ", "ط"], conceptKeys: ["letter:za_emphatic"] },
+          { type: "latin_to_arabic_mc", promptLatin: "heavy dh", promptText: "Which letter is the heavy dh?", correctAnswers: ["ظ"], options: ["ظ", "ز", "ر", "ط"], conceptKeys: ["letter:za_emphatic"] },
           { type: "type_transliteration", promptArabic: "طَالِب", correctAnswers: ["taalib"], conceptKeys: ["letter:ta_emphatic"] },
           { type: "type_transliteration", promptArabic: "طِفْل", correctAnswers: ["tifl"], conceptKeys: ["letter:ta_emphatic"] },
-          { type: "type_transliteration", promptArabic: "ظُهْر", correctAnswers: ["zuhr", "dhuhr"], conceptKeys: ["letter:za_emphatic"] },
-          { type: "matching", promptText: "Match the letters", correctAnswers: ["ط=heavy t", "ظ=heavy z", "ت=t"], options: ["ط", "ظ", "ت"], tokens: ["heavy t", "heavy z", "t"], conceptKeys: ["letter:ta_emphatic", "letter:za_emphatic", "letter:ta"] },
+          { type: "type_transliteration", promptArabic: "ظُهْر", correctAnswers: ["dhuhr", "zuhr"], conceptKeys: ["letter:za_emphatic"] },
+          { type: "matching", promptText: "Match the letters", correctAnswers: ["ط=heavy t", "ظ=heavy dh", "ت=t"], options: ["ط", "ظ", "ت"], tokens: ["heavy t", "heavy dh", "t"], conceptKeys: ["letter:ta_emphatic", "letter:za_emphatic", "letter:ta"] },
         ],
       },
       {
@@ -598,14 +598,14 @@ export const UNITS: UnitDef[] = [
         exercises: [
           { type: "type_transliteration", promptArabic: "صَغِير", correctAnswers: ["saghiir"], conceptKeys: ["letter:sad", "letter:ghayn"] },
           { type: "type_transliteration", promptArabic: "طَوِيل", correctAnswers: ["tawiil"], conceptKeys: ["letter:ta_emphatic"] },
-          { type: "type_transliteration", promptArabic: "طَعَام", correctAnswers: ["taʿaam", "taam"], conceptKeys: ["letter:ta_emphatic", "letter:ayn"] },
+          { type: "type_transliteration", promptArabic: "طَعَام", correctAnswers: ["taʿaam"], conceptKeys: ["letter:ta_emphatic", "letter:ayn"] },
           { type: "type_transliteration", promptArabic: "صَعْب", correctAnswers: ["saʿb", "sab"], conceptKeys: ["letter:sad", "letter:ayn"] },
           { type: "arabic_to_latin_mc", promptArabic: "ضَ", correctAnswers: ["da"], distractors: ["ta", "za", "sa"], conceptKeys: ["letter:dad"] },
-          { type: "arabic_to_latin_mc", promptArabic: "ظَ", correctAnswers: ["za"], distractors: ["ra", "sa", "da"], conceptKeys: ["letter:za_emphatic"] },
+          { type: "arabic_to_latin_mc", promptArabic: "ظَ", correctAnswers: ["dha", "za"], distractors: ["ra", "sa", "da"], conceptKeys: ["letter:za_emphatic"] },
           { type: "arabic_to_latin_mc", promptArabic: "غَ", correctAnswers: ["gha"], distractors: ["ga", "kha", "ra"], conceptKeys: ["letter:ghayn"] },
           { type: "find_mistake", promptArabic: "طِفْل", promptLatin: "tifl", promptText: "Correct?", correctAnswers: ["right"], explanation: "ط is a heavy t, so tifl is right.", conceptKeys: ["letter:ta_emphatic"] },
           { type: "find_mistake", promptArabic: "غَدًا", promptLatin: "gadan", promptText: "Correct?", correctAnswers: ["wrong"], explanation: "غ is gh, not g: ghadan.", conceptKeys: ["letter:ghayn"], metadata: { correction: "ghadan" } },
-          { type: "matching", promptText: "Match the heavy letters", correctAnswers: ["ص=heavy s", "ض=heavy d", "ط=heavy t", "ظ=heavy z"], options: ["ص", "ض", "ط", "ظ"], tokens: ["heavy s", "heavy d", "heavy t", "heavy z"], conceptKeys: ["letter:sad", "letter:dad", "letter:ta_emphatic", "letter:za_emphatic"] },
+          { type: "matching", promptText: "Match the heavy letters", correctAnswers: ["ص=heavy s", "ض=heavy d", "ط=heavy t", "ظ=heavy dh"], options: ["ص", "ض", "ط", "ظ"], tokens: ["heavy s", "heavy d", "heavy t", "heavy dh"], conceptKeys: ["letter:sad", "letter:dad", "letter:ta_emphatic", "letter:za_emphatic"] },
         ],
       },
     ],
@@ -680,7 +680,7 @@ export const UNITS: UnitDef[] = [
           { type: "type_transliteration", promptArabic: "قَرَأَ الْكِتَابَ", correctAnswers: ["qaraʾa alkitaaba", "qara'a alkitaaba", "qaraʾa al-kitaaba"], conceptKeys: ["letter:hamza"] },
           { type: "type_transliteration", promptArabic: "هَذَا بَيْتٌ كَبِيرٌ", correctAnswers: ["hadhaa baytun kabiirun", "haadhaa baytun kabiirun"], conceptKeys: ["letter:dhal"] },
           { type: "build_transliteration", promptArabic: "كِتَابُ الرَّجُلِ", correctAnswers: ["kitaabu arrajuli", "kitaabu ar-rajuli"], tokens: ["kitaabu", "arra", "juli", "kitaab", "al", "rajul"], conceptKeys: ["reading_rule:sun_letters", "letter:ra"] },
-          { type: "find_mistake", promptArabic: "هَذَا كِتَابٌ", promptLatin: "hada kitabun", promptText: "Correct?", correctAnswers: ["wrong"], explanation: "ذ = dh, and هَذَا is read hadhaa with a long aa the spelling does not show. The ا in كِتَاب makes kitaab long.", conceptKeys: ["letter:dhal", "letter:alif"], metadata: { correction: "hadhaa kitaabun" } },
+          { type: "find_mistake", promptArabic: "هَذَا كِتَابٌ", promptLatin: "hada kitabun", promptText: "Correct?", correctAnswers: ["wrong"], explanation: "ذ = dh, and هَذَا has a long aa after ه that the spelling does not show, so you may type hadhaa or haadhaa. The ا in كِتَاب makes kitaab long.", conceptKeys: ["letter:dhal", "letter:alif"], metadata: { correction: "hadhaa kitaabun" } },
         ],
       },
       {
@@ -695,7 +695,7 @@ export const UNITS: UnitDef[] = [
           { type: "type_transliteration", promptArabic: "فِي النَّهَارِ", correctAnswers: ["fii annahaari", "fii an-nahaari"], conceptKeys: ["reading_rule:sun_letters"] },
           { type: "type_transliteration", promptArabic: "وَقَرَأَ دَرْسَهُ", correctAnswers: ["waqaraʾa darsahu", "wa qaraʾa darsahu", "waqara'a darsahu"], conceptKeys: ["letter:hamza"] },
           { type: "type_transliteration", promptArabic: "ثُمَّ كَتَبَ فِي دَفْتَرِهِ", correctAnswers: ["thumma kataba fii daftarihi"], conceptKeys: ["diacritic:shadda"] },
-          { type: "type_transliteration", promptArabic: "ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ", promptText: "Full line", correctAnswers: ["dhahaba alwaladu ilaa almadrasati", "dhahaba al-waladu ila al-madrasati"], conceptKeys: ["letter:dhal", "letter:taa_marbuta"] },
+          { type: "type_transliteration", promptArabic: "ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ", promptText: "Full line", correctAnswers: ["dhahaba alwaladu ilaa almadrasati", "dhahaba al-waladu ilaa al-madrasati"], conceptKeys: ["letter:dhal", "letter:taa_marbuta"] },
         ],
       },
       {
