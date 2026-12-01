@@ -79,7 +79,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ḥ",
         alts: ["h", "H"],
         family: "jim",
-        note: "A deeper 'h' from the throat. We write it as ḥ.",
+        note: "A deeper 'h' from the throat, written ḥ and typed as h.",
     },
     {
         name: "kha",
@@ -156,7 +156,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ṣ",
         alts: ["s", "S"],
         family: "sad",
-        note: "A heavier 's'. We write it as ṣ.",
+        note: "A heavier 's', written ṣ and typed as s.",
     },
     {
         name: "dad",
@@ -167,7 +167,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ḍ",
         alts: ["d", "D"],
         family: "sad",
-        note: "A heavier 'd'. Dot above ṣād shape.",
+        note: "A heavier 'd', written ḍ and typed as d. It looks like ص with a dot above.",
     },
     {
         name: "ta_emphatic",
@@ -178,7 +178,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ṭ",
         alts: ["t", "T"],
         family: "ta_emph",
-        note: "A heavier 't'. We write it as ṭ.",
+        note: "A heavier 't', written ṭ and typed as t.",
     },
     {
         name: "za_emphatic",
@@ -189,7 +189,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ẓ",
         alts: ["z", "Z", "dh"],
         family: "ta_emph",
-        note: "A heavy 'dh', the partner of ذ. Many speakers say it as a heavy z. Dot above ṭāʾ shape.",
+        note: "A heavy 'dh', written ẓ and typed as dh. It is the partner of ذ, and many speakers say it as a heavy z. It looks like ط with a dot above.",
     },
     {
         name: "ayn",
@@ -210,7 +210,7 @@ export const LETTERS: LetterMapping[] = [
         final: "ـغ",
         latin: "gh",
         family: "ayn",
-        note: "Like a soft French 'r'. Dot above ʿayn.",
+        note: "Like a soft French 'r'. It looks like ع with a dot above.",
     },
     {
         name: "fa",

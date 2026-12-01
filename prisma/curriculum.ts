@@ -1,3 +1,4 @@
+import { acceptedFor } from "../src/lib/vocabulary";
 import type { ExInput } from "./seed-types";
 
 export type LessonDef = {
@@ -93,7 +94,7 @@ export const UNITS: UnitDef[] = [
   {
     slug: "letters-ii",
     title: "Letters II",
-    description: "Letter families with the same shape and different dots, plus a few letters that stand alone.",
+    description: "Letter families with the same shape and different dots, plus ف ق و ي and ه.",
     stage: 2,
     lessons: [
       {
@@ -497,7 +498,7 @@ export const UNITS: UnitDef[] = [
         description: "Word-final ة, the hamza catch and alif maqsura.",
         conceptKeys: ["letter:taa_marbuta", "letter:hamza", "letter:alif_maqsurah"],
         exercises: [
-          { type: "intro", promptArabic: "ة", promptText: "Taa marbuta (ة) usually sounds like a / ah at the end of a word.", correctAnswers: ["continue"], conceptKeys: ["letter:taa_marbuta"] },
+          { type: "intro", promptArabic: "ة", promptText: "Taa marbuta (ة) usually sounds like a / ah at the end of a word. When a case ending follows it, it is read as t: مَدْرَسَة is madrasa, and مَدْرَسَةِ is madrasati.", correctAnswers: ["continue"], conceptKeys: ["letter:taa_marbuta"] },
           { type: "intro", promptArabic: "ء", promptText: "Hamza (ء) is a brief catch in the throat, like the pause in uh-oh. We write it as ʾ, and you can skip it when typing.", correctAnswers: ["continue"], conceptKeys: ["letter:hamza"] },
           { type: "intro", promptArabic: "أَ إِ", promptText: "Hamza often sits on an alif: أَ is ʾa and إِ is ʾi. It is the same brief catch in the throat, and the mark on the alif gives the vowel. At the start of a word you can skip it when typing: أَكَلَ → akala.", correctAnswers: ["continue"], conceptKeys: ["letter:hamza"] },
           { type: "intro", promptArabic: "ى", promptText: "Alif maqsura (ى) looks like ya without dots. At the end of a word it sounds like a long aa: إِلَى → ilaa.", correctAnswers: ["continue"], conceptKeys: ["letter:alif_maqsurah"] },
@@ -598,8 +599,8 @@ export const UNITS: UnitDef[] = [
         exercises: [
           { type: "type_transliteration", promptArabic: "صَغِير", correctAnswers: ["saghiir"], conceptKeys: ["letter:sad", "letter:ghayn"] },
           { type: "type_transliteration", promptArabic: "طَوِيل", correctAnswers: ["tawiil"], conceptKeys: ["letter:ta_emphatic"] },
-          { type: "type_transliteration", promptArabic: "طَعَام", correctAnswers: ["taʿaam"], conceptKeys: ["letter:ta_emphatic", "letter:ayn"] },
-          { type: "type_transliteration", promptArabic: "صَعْب", correctAnswers: ["saʿb", "sab"], conceptKeys: ["letter:sad", "letter:ayn"] },
+          { type: "type_transliteration", promptArabic: "طَعَام", correctAnswers: acceptedFor("taam"), conceptKeys: ["letter:ta_emphatic", "letter:ayn"] },
+          { type: "type_transliteration", promptArabic: "صَعْب", correctAnswers: acceptedFor("saab"), conceptKeys: ["letter:sad", "letter:ayn"] },
           { type: "arabic_to_latin_mc", promptArabic: "ضَ", correctAnswers: ["da"], distractors: ["ta", "za", "sa"], conceptKeys: ["letter:dad"] },
           { type: "arabic_to_latin_mc", promptArabic: "ظَ", correctAnswers: ["dha", "za"], distractors: ["ra", "sa", "da"], conceptKeys: ["letter:za_emphatic"] },
           { type: "arabic_to_latin_mc", promptArabic: "غَ", correctAnswers: ["gha"], distractors: ["ga", "kha", "ra"], conceptKeys: ["letter:ghayn"] },

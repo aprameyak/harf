@@ -32,9 +32,39 @@ export const TOPICS: {
 function shortVowelForm(latin: string): string {
     return latin.replace(/aa/g, "a").replace(/ii/g, "i").replace(/uu/g, "u");
 }
+function ahForms(arabic: string, latin: string): string[] {
+    const arabicWords = arabic.split(/\s+/);
+    const latinWords = latin.split(/\s+/);
+    if (arabicWords.length !== latinWords.length)
+        return [];
+    const slots = latinWords.flatMap((word, i) => (arabicWords[i].endsWith("ة") && /(?<!a)a$/.test(word) ? [i] : []));
+    if (slots.length === 0 || slots.length > 3)
+        return [];
+    const forms: string[] = [];
+    for (let mask = 1; mask < 1 << slots.length; mask++) {
+        const words = [...latinWords];
+        slots.forEach((slot, bit) => {
+            if (mask & (1 << bit))
+                words[slot] += "h";
+        });
+        forms.push(words.join(" "));
+    }
+    return forms;
+}
 function entry(kind: VocabEntry["kind"], topic: string, id: string, arabic: string, latin: string, meaning: string, alts: string[] = [], note?: string): VocabEntry {
-    const variants = [...new Set([...alts, shortVowelForm(latin)])].filter((v) => v !== latin);
+    const bases = [latin, ...ahForms(arabic, latin)];
+    const generated = bases.flatMap((base) => {
+        const digit = base.replaceAll("ʿ", "3");
+        return [base, digit, shortVowelForm(base), shortVowelForm(digit)];
+    });
+    const variants = [...new Set([...alts, ...generated])].filter((v) => v !== latin);
     return { id, arabic, latin, alts: variants, meaning, kind, topic, ...(note ? { note } : {}) };
+}
+export function acceptedFor(id: string): string[] {
+    const found = VOCABULARY.find((item) => item.id === id);
+    if (!found)
+        throw new Error(`Unknown vocabulary id ${id}`);
+    return [found.latin, ...found.alts];
 }
 const w = (topic: string, id: string, arabic: string, latin: string, meaning: string, alts?: string[], note?: string) => entry("word", topic, id, arabic, latin, meaning, alts, note);
 const p = (topic: string, id: string, arabic: string, latin: string, meaning: string, alts?: string[], note?: string) => entry("phrase", topic, id, arabic, latin, meaning, alts, note);
@@ -78,7 +108,7 @@ export const VOCABULARY: VocabEntry[] = [
     p("greetings", "wa-alaykum", "وَعَلَيْكُمُ السَّلَام", "wa ʿalaykumu assalaam", "and upon you, peace", ["wa alaykumu assalaam", "wa alaykum assalaam", "wa alaikum assalam"], "The reply to assalaamu ʿalaykum."),
     p("greetings", "sabah-khayr", "صَبَاحُ الْخَيْرِ", "sabaahu alkhayri", "good morning", ["sabaah alkhayr", "sabah alkhair"]),
     p("greetings", "sabah-nuur", "صَبَاحُ النُّورِ", "sabaahu annuuri", "good morning (reply)", ["sabaah annuur"], "Literally morning of light, the usual reply."),
-    p("greetings", "masaa-khayr", "مَسَاءُ الْخَيْرِ", "masaaʾu alkhayri", "good evening", ["masaa alkhayr", "masa alkhair"]),
+    p("greetings", "masaa-khayr", "مَسَاءُ الْخَيْرِ", "masaaʾu alkhayri", "good evening", ["masaa alkhayr", "masa alkhair"], "ʾ is a brief catch in the throat, like the pause in uh-oh. You can skip it when typing."),
     p("greetings", "maa-salaama", "مَعَ السَّلَامَةِ", "maʿa assalaamati", "goodbye", ["maa assalaama", "maa assalaamah", "ma assalama"], "Literally with safety."),
     p("greetings", "ilaa-liqaa", "إِلَى اللِّقَاءِ", "ilaa alliqaaʾi", "see you later", ["ilaa alliqaa", "ila alliqa"]),
     p("greetings", "kayfa-haaluka", "كَيْفَ حَالُكَ", "kayfa haaluka", "how are you?", ["kayfa haluka"], "Said to a man."),

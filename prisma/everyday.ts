@@ -300,8 +300,8 @@ const PLANS: Record<string, UnitPlan> = {
     stage: 9,
     lessons: [
       { slug: "about-me", title: "About me", description: "Say who you are and what you like.", ids: ["anaa-taalib", "laa-afham", "uhibb-qahwa", "ashrab-maa"] },
-      { slug: "wants-and-goes", title: "Wants and goes", description: "What you want and where you go.", ids: ["adhhab-madrasa", "uriid-qahwa", "kitaabii", "sayyaara-jadiida"] },
-      { slug: "today-and-tomorrow-phrases", title: "Today and tomorrow", description: "Talk about the days and describe a house.", ids: ["alyawm-jumua", "ghadan-ahad", "big-house", "useful-lesson"] },
+      { slug: "wants-and-goes", title: "Wants and goes", description: "Say what you want and where you go, and talk about your book and a new car.", ids: ["adhhab-madrasa", "uriid-qahwa", "kitaabii", "sayyaara-jadiida"] },
+      { slug: "today-and-tomorrow-phrases", title: "Days and a big house", description: "Talk about the days, a big house and a useful lesson.", ids: ["alyawm-jumua", "ghadan-ahad", "big-house", "useful-lesson"] },
       { slug: "where-and-when", title: "Where and when", description: "In, to and under.", ids: ["to-school", "in-garden", "in-morning", "under-tree"] },
       { slug: "short-stories", title: "Short stories", description: "Read, write and go.", ids: ["read-book", "student-wrote", "boy-went"] },
     ],
