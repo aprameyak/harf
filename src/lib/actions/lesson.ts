@@ -2,10 +2,11 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { applyExerciseResult, completeLesson, trackEvent, ensurePathUnlocked, assertLessonPlayable, } from "@/lib/learning";
-import { normalizeAnswer, validateAnswer } from "@/lib/transliteration/engine";
+import { sameAnswer, validateAnswer } from "@/lib/transliteration/engine";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { headers } from "next/headers";
+import { Prisma } from "@prisma/client";
 import { allow, clientIp } from "@/lib/rate-limit";
 function parseJsonArray(value: string | null | undefined): string[] {
     if (!value)
@@ -58,7 +59,7 @@ function gradeExercise(exercise: {
         return ((answer === "wrong" && expectedWrong) ||
             (answer === "right" && !expectedWrong));
     }
-    return accepted.some((a) => normalizeAnswer(a) === normalizeAnswer(answer));
+    return accepted.some((a) => sameAnswer(a, answer));
 }
 async function gradeReviewAnswer(userId: string, exerciseId: string, answer: string) {
     const match = /^review-(.+)-(\d+)$/.exec(exerciseId);
@@ -66,7 +67,7 @@ async function gradeReviewAnswer(userId: string, exerciseId: string, answer: str
         throw new Error("Invalid review exercise");
     const conceptId = match[1];
     const concept = await prisma.concept.findUnique({ where: { id: conceptId } });
-    if (!concept?.latin)
+    if (!concept?.latin || !concept.arabic)
         throw new Error("Invalid review exercise");
     const [due, mastery] = await Promise.all([
         prisma.reviewQueueItem.findUnique({
@@ -80,7 +81,7 @@ async function gradeReviewAnswer(userId: string, exerciseId: string, answer: str
         throw new Error("Concept not due for review");
     }
     const accepted = [concept.latin];
-    const correct = validateAnswer(concept.arabic, answer, accepted).correct;
+    const correct = accepted.some((a) => sameAnswer(a, answer));
     const existing = mastery;
     const nextMastery = Math.min(1, Math.max(0, (existing?.mastery ?? 0) + (correct ? 0.12 : -0.15)));
     await prisma.userConceptMastery.upsert({
@@ -323,7 +324,7 @@ export async function completeOnboarding(readingLevel: string) {
     revalidatePath("/onboarding");
 }
 const credentialsSchema = z.object({
-    email: z.string().email().max(254),
+    email: z.string().trim().email().max(254),
     password: z.string().min(6).max(128),
     name: z.string().max(80).optional(),
 });
@@ -333,7 +334,11 @@ export async function registerUser(opts: {
     name?: string;
 }) {
     const parsed = credentialsSchema.parse(opts);
-    if (!allow(`register:${clientIp(await headers())}`, 20, 60 * 60_000))
+    const ip = clientIp(await headers());
+    const permitted = ip
+        ? allow(`register:${ip}`, 20, 60 * 60_000)
+        : allow("register:all", 300, 60 * 60_000);
+    if (!permitted)
         throw new Error("Too many attempts. Try again later.");
     const { hash } = await import("bcryptjs");
     const email = parsed.email.toLowerCase().trim();
@@ -341,14 +346,22 @@ export async function registerUser(opts: {
     if (existing)
         throw new Error("Email already registered");
     const passwordHash = await hash(parsed.password, 10);
-    const user = await prisma.user.create({
-        data: {
-            email,
-            passwordHash,
-            name: parsed.name?.trim() || email.split("@")[0],
-            onboardingDone: false,
-        },
-    });
+    let user;
+    try {
+        user = await prisma.user.create({
+            data: {
+                email,
+                passwordHash,
+                name: parsed.name?.trim() || email.split("@")[0],
+                onboardingDone: false,
+            },
+        });
+    }
+    catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
+            throw new Error("Email already registered");
+        throw error;
+    }
     await ensurePathUnlocked(user.id);
     return { id: user.id, email: user.email };
 }
@@ -357,7 +370,8 @@ export async function requestPasswordReset(email: string) {
     if (!parsed.success)
         return { ok: true };
     const normalized = parsed.data.toLowerCase().trim();
-    if (!allow(`reset:${clientIp(await headers())}`, 10, 60 * 60_000) ||
+    const ip = clientIp(await headers());
+    if ((ip && !allow(`reset:${ip}`, 10, 60 * 60_000)) ||
         !allow(`reset:${normalized}`, 3, 60 * 60_000))
         return { ok: true };
     const user = await prisma.user.findUnique({
@@ -377,19 +391,28 @@ export async function requestPasswordReset(email: string) {
 }
 export async function resetPassword(token: string, password: string) {
     const { hash } = await import("bcryptjs");
-    const safePassword = z.string().min(6).max(128).parse(password);
-    const row = await prisma.passwordResetToken.findUnique({ where: { token } });
-    if (!row || row.used || row.expires < new Date()) {
-        throw new Error("Invalid or expired token");
-    }
-    const passwordHash = await hash(safePassword, 10);
-    await prisma.user.update({
-        where: { id: row.userId },
-        data: { passwordHash },
-    });
-    await prisma.passwordResetToken.update({
-        where: { id: row.id },
-        data: { used: true },
+    const input = z
+        .object({ token: z.string().min(20).max(200), password: z.string().min(6).max(128) })
+        .parse({ token, password });
+    const ip = clientIp(await headers());
+    const permitted = ip
+        ? allow(`reset-use:${ip}`, 20, 60 * 60_000)
+        : allow("reset-use:all", 300, 60 * 60_000);
+    if (!permitted)
+        throw new Error("Too many attempts. Try again later.");
+    const passwordHash = await hash(input.password, 10);
+    await prisma.$transaction(async (tx) => {
+        const claimed = await tx.passwordResetToken.updateMany({
+            where: { token: input.token, used: false, expires: { gt: new Date() } },
+            data: { used: true },
+        });
+        if (claimed.count !== 1)
+            throw new Error("Invalid or expired token");
+        const row = await tx.passwordResetToken.findUniqueOrThrow({ where: { token: input.token } });
+        await tx.user.update({
+            where: { id: row.userId },
+            data: { passwordHash },
+        });
     });
     return { ok: true };
 }

@@ -38,9 +38,9 @@ Admin access: sign-ups are always learners. Run `npm run promote -- user@example
 
 Password reset has no email sender configured, so reset links only work in development, where the link is printed to the console and shown on the page. Configure a sender before relying on it elsewhere.
 
-Streaks and daily XP use UTC days. Sign-up, password reset, failed sign-ins and guest sign-in are rate limited in memory per server instance. Client addresses come from `cf-connecting-ip`, or from the entry in `X-Forwarded-For` that sits `TRUSTED_PROXY_HOPS` places from the right (default 1), so set that to the number of proxies in front of the app.
+Streaks and daily XP use UTC days. Sign-up, password reset, failed sign-ins and guest sign-in are rate limited in memory per server instance. Client addresses are only read from headers you declare trustworthy: set `TRUST_CLOUDFLARE=1` behind Cloudflare to use `cf-connecting-ip`, or set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the app to use the entry in `X-Forwarded-For` that sits that many places from the right. With neither set there is no client address, so per-IP limits are skipped and only the per-email limits and a high global cap apply. Set `AUTH_SECRET` to a long random value before deploying.
 
-Finishing a review session earns XP once per session after at least five review answers, up to three times a day.
+Finishing a review session earns XP once per session after answers on at least five different skills, up to three times a day.
 
 ## License
 

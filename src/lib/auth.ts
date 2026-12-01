@@ -3,7 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { z } from "zod";
-import { allow, blocked, clientIp, record } from "@/lib/rate-limit";
+import { allow, clientIp, release, reserve } from "@/lib/rate-limit";
 declare module "next-auth" {
     interface User {
         role?: string;
@@ -42,35 +42,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 password: { label: "Password", type: "password" },
             },
             async authorize(credentials, request) {
-                const ip = clientIp(request.headers);
                 const parsed = z
-                    .object({ email: z.string().email(), password: z.string().min(6) })
+                    .object({ email: z.string().trim().email().max(254), password: z.string().min(6).max(128) })
                     .safeParse(credentials);
                 if (!parsed.success)
                     return null;
                 const email = parsed.data.email.toLowerCase();
+                const ip = clientIp(request.headers);
                 const windowMs = 15 * 60_000;
-                const pairKey = `login:${ip}:${email}`;
-                const ipKey = `login:${ip}`;
-                const emailKey = `login:${email}`;
-                if (blocked(pairKey, 8, windowMs) ||
-                    blocked(ipKey, 40, windowMs) ||
-                    blocked(emailKey, 100, windowMs))
+                const reservation = reserve(ip
+                    ? [
+                        { key: `login:${ip}:${email}`, limit: 8, windowMs },
+                        { key: `login:ip:${ip}`, limit: 40, windowMs },
+                        { key: `login:email:${email}`, limit: 100, windowMs },
+                    ]
+                    : [{ key: `login:email:${email}`, limit: 30, windowMs }]);
+                if (!reservation)
                     return null;
-                const fail = () => {
-                    record(pairKey, windowMs);
-                    record(ipKey, windowMs);
-                    record(emailKey, windowMs);
-                    return null;
-                };
                 const user = await prisma.user.findUnique({
                     where: { email },
                 });
                 if (!user?.passwordHash)
-                    return fail();
+                    return null;
                 const valid = await compare(parsed.data.password, user.passwordHash);
                 if (!valid)
-                    return fail();
+                    return null;
+                release(reservation);
                 return {
                     id: user.id,
                     email: user.email,
@@ -85,7 +82,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             name: "Guest",
             credentials: {},
             async authorize(_credentials, request) {
-                if (!allow(`guest:${clientIp(request.headers)}`, 20, 60_000))
+                const ip = clientIp(request.headers);
+                const permitted = ip
+                    ? allow(`guest:${ip}`, 20, 60_000)
+                    : allow("guest:all", 600, 60_000);
+                if (!permitted)
                     return null;
                 const staleBefore = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
                 await prisma.user.deleteMany({
