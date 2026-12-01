@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test:engine": "tsx scripts/test-engine.ts",
     "test:vocabulary": "tsx scripts/test-vocabulary.ts",
+    "test:review": "tsx scripts/test-review.ts",
     "promote": "tsx scripts/promote.ts",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",

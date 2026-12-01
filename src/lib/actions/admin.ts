@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { claimReviewReward, getReviewConcepts, trackEvent } from "@/lib/learning";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { pickDistractors } from "@/lib/review";
 async function requireAdmin() {
     const session = await auth();
     if (!session?.user?.id)
@@ -181,12 +182,13 @@ export async function generateReviewSession() {
         throw new Error("Unauthorized");
     await trackEvent("review_started", session.user.id);
     const concepts = (await getReviewConcepts(session.user.id)).slice(0, REVIEW_SESSION_SIZE);
+    const pool = (await prisma.concept.findMany({
+        where: { AND: [{ latin: { not: null } }, { latin: { not: "" } }] },
+        select: { latin: true, kind: true },
+    })).flatMap((item) => (item.latin ? [{ latin: item.latin, kind: item.kind }] : []));
     const exercises = concepts.flatMap((c, i) => {
         if (!c.arabic || !c.latin)
             return [];
-        const distractors = ["b", "t", "m", "n", "k", "l", "s", "sh", "th"]
-            .filter((x) => x !== c.latin)
-            .slice(0, 3);
         return [
             {
                 id: `review-${c.id}-${i}`,
@@ -194,7 +196,7 @@ export async function generateReviewSession() {
                 promptArabic: c.arabic,
                 promptText: "What sound?",
                 correctAnswers: [c.latin],
-                distractors,
+                distractors: pickDistractors(c.latin, c.kind, pool),
                 explanation: `${c.arabic} = ${c.latin}`,
                 conceptIds: [c.id],
                 ephemeral: true,
@@ -207,8 +209,8 @@ export async function completeReview() {
     const session = await auth();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
-    const { xp } = await claimReviewReward(session.user.id);
+    const { xp, answered, needed } = await claimReviewReward(session.user.id);
     revalidatePath("/learn");
     revalidatePath("/progress");
-    return { xp };
+    return { xp, answered, needed };
 }

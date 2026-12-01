@@ -22,6 +22,7 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
         accuracy: number;
         perfect: boolean;
         replay?: boolean;
+        reviewNote?: string;
     } | null>(null);
     const [busy, setBusy] = useState(false);
     const [retry, setRetry] = useState(0);
@@ -72,6 +73,9 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
                     xp: res.xp,
                     accuracy: displayAccuracy,
                     perfect: answered > 0 && correctCount === answered,
+                    reviewNote: res.xp > 0 ? undefined : res.answered < res.needed
+                        ? `Answer ${res.needed} different skills in one session to earn review XP. You answered ${res.answered}.`
+                        : "Review XP is limited to a few rewards a day.",
                 });
             }
             else {
@@ -104,6 +108,7 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
           </div>
           <h1 className="text-2xl font-bold">{finished.replay ? "Practice only" : "Lesson complete"}</h1>
           <p className="mt-2 text-ink-muted">{finished.replay ? `${title} was already completed, so this run does not earn XP.` : title}</p>
+          {finished.reviewNote && (<p className="mt-2 text-sm text-ink-muted">{finished.reviewNote}</p>)}
           <div className="mt-6 grid grid-cols-2 gap-3 text-sm">
             <div className="rounded-2xl bg-teal-soft/60 p-4">
               <p className="text-ink-muted">XP earned</p>

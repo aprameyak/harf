@@ -601,6 +601,16 @@ function simplifyLatin(latin: string): string {
     };
     return map[latin] ?? latin;
 }
+export function sameAnswer(expected: string, given: string): boolean {
+    const a = expected.trim().toLowerCase();
+    const b = given.trim().toLowerCase();
+    if (a === "" || b === "")
+        return false;
+    if (a === b)
+        return true;
+    const normalized = normalizeAnswer(expected);
+    return normalized !== "" && normalized === normalizeAnswer(given);
+}
 export type ValidationResult = {
     correct: boolean;
     normalizedUser: string;
