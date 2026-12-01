@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { CLIENT_ID_COOKIE } from "@/lib/rate-limit";
+import NextAuth from "next-auth";
+import { authConfig } from "@/lib/auth.config";
+import { CLIENT_ID_COOKIE } from "@/lib/client-id";
 const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/reset-password"];
+const { auth } = NextAuth(authConfig);
 export default auth((req) => {
     const path = req.nextUrl.pathname;
     if (PUBLIC_PATHS.includes(path)) {

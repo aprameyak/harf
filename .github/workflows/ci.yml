@@ -11,6 +11,7 @@ jobs:
     env:
       DATABASE_URL: "file:./ci.db"
       AUTH_SECRET: "ci-only-placeholder-secret"
+      ADMIN_PASSWORD: "ci-admin-password-1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
