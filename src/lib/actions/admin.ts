@@ -1,7 +1,7 @@
 "use server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { WEAK_MASTERY, awardXp, trackEvent } from "@/lib/learning";
+import { claimReviewReward, getReviewConcepts, trackEvent } from "@/lib/learning";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 async function requireAdmin() {
@@ -16,17 +16,68 @@ async function requireAdmin() {
     }
     return user;
 }
-export async function adminUpsertUnit(data: {
-    id?: string;
-    courseId: string;
-    slug: string;
-    title: string;
-    description: string;
-    stage: number;
-    order: number;
-    published: boolean;
-}) {
+const idField = z.string().min(1).max(100);
+const slugField = z.string().min(1).max(100).regex(/^[a-z0-9-]+$/);
+const unitSchema = z.object({
+    id: idField.optional(),
+    courseId: idField,
+    slug: slugField,
+    title: z.string().min(1).max(200),
+    description: z.string().max(1000),
+    stage: z.number().int().min(0).max(20),
+    order: z.number().int().min(0).max(1000),
+    published: z.boolean(),
+});
+const lessonSchema = z.object({
+    id: idField.optional(),
+    unitId: idField,
+    slug: slugField,
+    title: z.string().min(1).max(200),
+    description: z.string().max(1000),
+    order: z.number().int().min(0).max(1000),
+    xpReward: z.number().int().min(0).max(500),
+    estimatedMin: z.number().int().min(0).max(120),
+    published: z.boolean(),
+});
+const exerciseTypes = [
+    "intro",
+    "arabic_to_latin_mc",
+    "speed_recognition",
+    "latin_to_arabic_mc",
+    "matching",
+    "similar_letter",
+    "connected_form",
+    "build_transliteration",
+    "type_transliteration",
+    "find_mistake",
+] as const;
+const jsonArrayField = z.string().max(5000).refine((value) => {
+    try {
+        return Array.isArray(JSON.parse(value));
+    }
+    catch {
+        return false;
+    }
+});
+const exerciseSchema = z.object({
+    id: idField.optional(),
+    lessonId: idField,
+    type: z.string().refine((value) => (exerciseTypes as readonly string[]).includes(value)),
+    promptArabic: z.string().max(500).optional(),
+    promptLatin: z.string().max(500).optional(),
+    promptText: z.string().max(1000).optional(),
+    correctAnswers: jsonArrayField,
+    distractors: jsonArrayField.optional().or(z.literal("")),
+    tokens: jsonArrayField.optional().or(z.literal("")),
+    options: jsonArrayField.optional().or(z.literal("")),
+    explanation: z.string().max(1000).optional(),
+    difficulty: z.number().int().min(1).max(5),
+    order: z.number().int().min(0).max(1000),
+    conceptIds: jsonArrayField,
+});
+export async function adminUpsertUnit(input: z.input<typeof unitSchema>) {
     await requireAdmin();
+    const data = unitSchema.parse(input);
     if (data.id) {
         await prisma.unit.update({
             where: { id: data.id },
@@ -56,18 +107,9 @@ export async function adminUpsertUnit(data: {
     revalidatePath("/admin");
     revalidatePath("/learn");
 }
-export async function adminUpsertLesson(data: {
-    id?: string;
-    unitId: string;
-    slug: string;
-    title: string;
-    description: string;
-    order: number;
-    xpReward: number;
-    estimatedMin: number;
-    published: boolean;
-}) {
+export async function adminUpsertLesson(input: z.input<typeof lessonSchema>) {
     await requireAdmin();
+    const data = lessonSchema.parse(input);
     if (data.id) {
         await prisma.lesson.update({
             where: { id: data.id },
@@ -83,35 +125,25 @@ export async function adminUpsertLesson(data: {
         });
     }
     else {
-        await prisma.lesson.create({ data });
+        await prisma.lesson.create({
+            data: {
+                unitId: data.unitId,
+                slug: data.slug,
+                title: data.title,
+                description: data.description,
+                order: data.order,
+                xpReward: data.xpReward,
+                estimatedMin: data.estimatedMin,
+                published: data.published,
+            },
+        });
     }
     revalidatePath("/admin");
     revalidatePath("/learn");
 }
-export async function adminUpsertExercise(data: {
-    id?: string;
-    lessonId: string;
-    type: string;
-    promptArabic?: string;
-    promptLatin?: string;
-    promptText?: string;
-    correctAnswers: string;
-    distractors?: string;
-    tokens?: string;
-    options?: string;
-    explanation?: string;
-    difficulty: number;
-    order: number;
-    conceptIds: string;
-}) {
+export async function adminUpsertExercise(input: z.input<typeof exerciseSchema>) {
     await requireAdmin();
-    for (const field of ["correctAnswers", "distractors", "tokens", "options", "conceptIds"] as const) {
-        const val = data[field];
-        if (val === undefined || val === "")
-            continue;
-        z.string().parse(val);
-        JSON.parse(val);
-    }
+    const data = exerciseSchema.parse(input);
     const payload = {
         lessonId: data.lessonId,
         type: data.type,
@@ -137,38 +169,19 @@ export async function adminUpsertExercise(data: {
 }
 export async function adminToggleLessonPublish(lessonId: string, published: boolean) {
     await requireAdmin();
-    await prisma.lesson.update({ where: { id: lessonId }, data: { published } });
+    const args = z.object({ lessonId: idField, published: z.boolean() }).parse({ lessonId, published });
+    await prisma.lesson.update({ where: { id: args.lessonId }, data: { published: args.published } });
     revalidatePath("/admin");
     revalidatePath("/learn");
 }
+const REVIEW_SESSION_SIZE = 8;
 export async function generateReviewSession() {
     const session = await auth();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
     await trackEvent("review_started", session.user.id);
-    const due = await prisma.reviewQueueItem.findMany({
-        where: { userId: session.user.id, dueAt: { lte: new Date() } },
-        include: { concept: true },
-        orderBy: [{ priority: "desc" }, { dueAt: "asc" }],
-        take: 12,
-    });
-    const concepts = due.map((d) => d.concept);
-    if (concepts.length < 6) {
-        const weak = await prisma.userConceptMastery.findMany({
-            where: { userId: session.user.id, mastery: { lt: WEAK_MASTERY }, exposures: { gt: 0 } },
-            include: { concept: true },
-            orderBy: { mastery: "asc" },
-            take: 8,
-        });
-        const seen = new Set(concepts.map((c) => c.id));
-        for (const w of weak) {
-            if (!seen.has(w.conceptId)) {
-                concepts.push(w.concept);
-                seen.add(w.conceptId);
-            }
-        }
-    }
-    const exercises = concepts.slice(0, 8).flatMap((c, i) => {
+    const concepts = (await getReviewConcepts(session.user.id)).slice(0, REVIEW_SESSION_SIZE);
+    const exercises = concepts.flatMap((c, i) => {
         if (!c.arabic || !c.latin)
             return [];
         const distractors = ["b", "t", "m", "n", "k", "l", "s", "sh", "th"]
@@ -188,31 +201,13 @@ export async function generateReviewSession() {
             },
         ];
     });
-    return { exercises, conceptCount: concepts.length };
+    return { exercises, conceptCount: exercises.length };
 }
 export async function completeReview() {
     const session = await auth();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
-    const lastCompleted = await prisma.analyticsEvent.findFirst({
-        where: { userId: session.user.id, event: "review_completed" },
-        orderBy: { createdAt: "desc" },
-        select: { createdAt: true },
-    });
-    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-    const since = lastCompleted && lastCompleted.createdAt > hourAgo ? lastCompleted.createdAt : hourAgo;
-    const answered = await prisma.analyticsEvent.count({
-        where: {
-            userId: session.user.id,
-            createdAt: { gt: since },
-            event: { in: ["exercise_answered", "exercise_incorrect"] },
-            payload: { contains: '"review":true' },
-        },
-    });
-    const xp = answered > 0 ? 10 : 0;
-    if (xp > 0)
-        await awardXp(session.user.id, xp);
-    await trackEvent("review_completed", session.user.id, { xp, answered });
+    const { xp } = await claimReviewReward(session.user.id);
     revalidatePath("/learn");
     revalidatePath("/progress");
     return { xp };
