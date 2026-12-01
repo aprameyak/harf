@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { sameAnswer } from "../src/lib/transliteration/engine";
+import { acceptedSounds, sameAnswer } from "../src/lib/transliteration/engine";
 import { pickDistractors } from "../src/lib/review";
 
 const prisma = new PrismaClient();
@@ -24,12 +24,21 @@ async function main() {
         check(sameAnswer(latin, latin), `${concept.key}: own answer ${JSON.stringify(latin)} not accepted`);
         check(!sameAnswer(latin, ""), `${concept.key}: empty answer accepted`);
         check(!sameAnswer(latin, "zzzz"), `${concept.key}: wrong answer accepted`);
-        const distractors = pickDistractors(latin, concept.kind, pool);
+        const accepted = acceptedSounds(concept.arabic, latin);
+        const distractors = pickDistractors(latin, concept.kind, pool, accepted);
         check(distractors.length === 3, `${concept.key}: ${distractors.length} distractors`);
         check(new Set(distractors).size === distractors.length, `${concept.key}: duplicate distractors`);
         for (const distractor of distractors) {
             check(!sameAnswer(latin, distractor), `${concept.key}: distractor ${JSON.stringify(distractor)} grades correct`);
             check(distractor.trim() !== "", `${concept.key}: empty distractor`);
+            for (const value of accepted)
+                check(!sameAnswer(value, distractor), `${concept.key}: distractor ${JSON.stringify(distractor)} matches accepted ${JSON.stringify(value)}`);
+        }
+        for (let draw = 0; draw < 25; draw++) {
+            for (const distractor of pickDistractors(latin, concept.kind, pool, accepted)) {
+                for (const value of accepted)
+                    check(!sameAnswer(value, distractor), `${concept.key}: draw ${draw} distractor ${JSON.stringify(distractor)} matches accepted ${JSON.stringify(value)}`);
+            }
         }
     }
     const emptyLatin = concepts.filter((c) => c.latin === "");

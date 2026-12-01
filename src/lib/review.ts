@@ -1,9 +1,10 @@
 import { sameAnswer } from "@/lib/transliteration/engine";
 const FALLBACK_SOUNDS = ["b", "t", "m", "n", "k", "l", "s", "sh", "th"];
-export function pickDistractors(answer: string, kind: string, pool: { latin: string; kind: string }[]): string[] {
+export function pickDistractors(answer: string, kind: string, pool: { latin: string; kind: string }[], accepted: string[] = []): string[] {
+    const taken = (sound: string) => sameAnswer(answer, sound) || accepted.some((value) => sameAnswer(value, sound));
     const seen = new Set<string>();
     const ranked = pool
-        .filter((item) => !sameAnswer(item.latin, answer))
+        .filter((item) => !taken(item.latin))
         .filter((item) => {
             const key = item.latin.trim().toLowerCase();
             if (seen.has(key))
@@ -21,7 +22,7 @@ export function pickDistractors(answer: string, kind: string, pool: { latin: str
     for (const sound of FALLBACK_SOUNDS) {
         if (chosen.length >= 3)
             break;
-        if (!sameAnswer(sound, answer) && !chosen.includes(sound))
+        if (!taken(sound) && !chosen.includes(sound))
             chosen.push(sound);
     }
     return chosen;

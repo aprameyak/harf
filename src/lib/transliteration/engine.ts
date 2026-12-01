@@ -79,7 +79,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ḥ",
         alts: ["h", "H"],
         family: "jim",
-        note: "A deeper 'h' from the throat, written ḥ and typed as h.",
+        note: "A deeper 'h' from the throat, typed as h.",
     },
     {
         name: "kha",
@@ -156,7 +156,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ṣ",
         alts: ["s", "S"],
         family: "sad",
-        note: "A heavier 's', written ṣ and typed as s.",
+        note: "A heavier 's', typed as s.",
     },
     {
         name: "dad",
@@ -167,7 +167,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ḍ",
         alts: ["d", "D"],
         family: "sad",
-        note: "A heavier 'd', written ḍ and typed as d. It looks like ص with a dot above.",
+        note: "A heavier 'd', typed as d. It looks like ص with a dot above.",
     },
     {
         name: "ta_emphatic",
@@ -178,7 +178,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ṭ",
         alts: ["t", "T"],
         family: "ta_emph",
-        note: "A heavier 't', written ṭ and typed as t.",
+        note: "A heavier 't', typed as t.",
     },
     {
         name: "za_emphatic",
@@ -189,7 +189,7 @@ export const LETTERS: LetterMapping[] = [
         latin: "ẓ",
         alts: ["z", "Z", "dh"],
         family: "ta_emph",
-        note: "A heavy 'dh', written ẓ and typed as dh. It is the partner of ذ, and many speakers say it as a heavy z. It looks like ط with a dot above.",
+        note: "A heavy 'dh', typed as dh. It is the partner of ذ, and many speakers say it as a heavy z. It looks like ط with a dot above.",
     },
     {
         name: "ayn",
@@ -600,6 +600,10 @@ function simplifyLatin(latin: string): string {
         ʾ: "",
     };
     return map[latin] ?? latin;
+}
+export function acceptedSounds(arabic: string | null | undefined, latin: string): string[] {
+    const letter = arabic ? LETTERS.find((item) => [item.isolated, item.initial, item.medial, item.final].includes(arabic)) : undefined;
+    return letter ? [letter.latin, ...(letter.alts ?? []), latin] : [latin];
 }
 export function sameAnswer(expected: string, given: string): boolean {
     const a = expected.trim().toLowerCase();
