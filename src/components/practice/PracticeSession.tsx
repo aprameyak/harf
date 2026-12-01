@@ -86,6 +86,7 @@ export function PracticeSession() {
     const [chosen, setChosen] = useState<string | null>(null);
     const [typed, setTyped] = useState("");
     const [answered, setAnswered] = useState<boolean | null>(null);
+    const [hint, setHint] = useState<string | null>(null);
     const [score, setScore] = useState(0);
     const [streak, setStreak] = useState(0);
     const [bestStreak, setBestStreak] = useState(0);
@@ -96,6 +97,7 @@ export function PracticeSession() {
         setChosen(null);
         setTyped("");
         setAnswered(null);
+        setHint(null);
         setScore(0);
         setStreak(0);
         setBestStreak(0);
@@ -137,6 +139,7 @@ export function PracticeSession() {
             return;
         const q = questions[index];
         const result = validateAnswer(null, typed, [q.entry.latin, ...q.entry.alts]);
+        setHint(result.hint ?? null);
         record(result.correct, q.entry);
     }
     function next() {
@@ -148,6 +151,7 @@ export function PracticeSession() {
         setChosen(null);
         setTyped("");
         setAnswered(null);
+        setHint(null);
     }
     if (phase === "setup") {
         const topics = topicsFor(content);
@@ -266,7 +270,7 @@ export function PracticeSession() {
             </ChoiceButton>))}
         </div>)}
       {answered !== null && (<div className="mt-4 space-y-4">
-          <FeedbackBanner correct={answered} explanation={`${q.entry.latin} · ${q.entry.meaning}`}/>
+          <FeedbackBanner correct={answered} explanation={hint && !answered ? `${hint} ${q.entry.latin} · ${q.entry.meaning}` : `${q.entry.latin} · ${q.entry.meaning}`}/>
           <button type="button" autoFocus className="btn btn-primary focus-ring w-full" onClick={next}>
             {index + 1 >= questions.length ? "See results" : "Next"}
           </button>

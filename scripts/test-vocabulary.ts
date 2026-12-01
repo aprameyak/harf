@@ -1,5 +1,5 @@
 import { VOCABULARY, TOPICS, areSimilar } from "../src/lib/vocabulary";
-import { LETTERS, normalizeAnswer, transliterate, validateAnswer } from "../src/lib/transliteration/engine";
+import { LETTERS, longVowelCount, normalizeAnswer, transliterate, validateAnswer } from "../src/lib/transliteration/engine";
 import { UNITS } from "../prisma/curriculum";
 import { buildCourse } from "../prisma/everyday";
 import { nextMasteryUpdate } from "../src/lib/mastery";
@@ -40,6 +40,10 @@ for (const entry of VOCABULARY) {
         if (validateAnswer(entry.arabic, collapsedLatin, accepted).correct)
             fail(`${entry.id}: typing "${collapsedLatin}" is accepted`);
     }
+    for (const alt of entry.alts) {
+        if (longVowelCount(alt) < longVowelCount(entry.latin))
+            fail(`${entry.id}: accepts "${alt}", which writes fewer long vowels than "${entry.latin}"`);
+    }
     if (/\bhadhaa\b|\bhadhihi\b/.test(entry.latin)) {
         const long = entry.latin.replace(/\bhadhaa\b/g, "haadhaa").replace(/\bhadhihi\b/g, "haadhihi");
         if (!accepted.includes(long))
@@ -74,6 +78,11 @@ for (const unit of UNITS) {
                         fail(`${where}: rejects ${answer} for ${ex.promptArabic}`);
                 }
                 const engine = transliterate(ex.promptArabic);
+                const reference = longVowelCount(ex.correctAnswers[0]);
+                for (const answer of ex.correctAnswers) {
+                    if (longVowelCount(answer) < reference)
+                        fail(`${where}: accepts "${answer}", which writes fewer long vowels than "${ex.correctAnswers[0]}"`);
+                }
                 const listed = ex.correctAnswers.map(normalizeAnswer);
                 if (!listed.includes(normalizeAnswer(engine)) && validateAnswer(ex.promptArabic, engine, ex.correctAnswers).correct)
                     fail(`${where}: accepts the consonant skeleton "${engine}" for ${ex.promptArabic}`);

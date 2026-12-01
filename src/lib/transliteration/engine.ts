@@ -326,11 +326,11 @@ const byIsolated = new Map(LETTERS.map((l) => [l.isolated, l]));
 const hamzaLetter = LETTERS.find((l) => l.name === "hamza") as LetterMapping;
 const HAMZA_SEATS = new Set(["أ", "إ", "ؤ", "ئ"]);
 const MADDA = "آ";
-export function normalizeAnswer(input: string): string {
-    return input
+function fold(input: string, keepSpaces: boolean, keepMarks: boolean): string {
+    const base = input
         .trim()
         .toLowerCase()
-        .replace(/\s+/g, "")
+        .replace(/\s+/g, keepSpaces ? " " : "")
         .replace(/ā/g, "aa")
         .replace(/ī/g, "ii")
         .replace(/ū/g, "uu")
@@ -338,11 +338,14 @@ export function normalizeAnswer(input: string): string {
         .replace(/ṣ/g, "s")
         .replace(/ḍ/g, "d")
         .replace(/ṭ/g, "t")
-        .replace(/ẓ/g, "z")
-        .replace(/ʿ/g, "")
-        .replace(/ʾ/g, "")
-        .replace(/['ʼˈ’‘`ʻ]/g, "")
-        .replace(/-/g, "");
+        .replace(/ẓ/g, "z");
+    const marked = keepMarks
+        ? base.replace(/ʻ/g, "ʿ").replace(/['ʼˈ’‘`]/g, "ʾ").replace(/3/g, "ʿ")
+        : base.replace(/ʿ/g, "").replace(/ʾ/g, "").replace(/['ʼˈ’‘`ʻ]/g, "");
+    return marked.replace(/-/g, "");
+}
+export function normalizeAnswer(input: string): string {
+    return fold(input, false, false);
 }
 export type Token = {
     kind: "consonant";
@@ -620,7 +623,37 @@ export type ValidationResult = {
     normalizedUser: string;
     normalizedExpected: string[];
     feedback?: string;
+    hint?: string;
 };
+export const LONG_VOWEL_HINT = "Long vowels are written aa, ii, uu.";
+const LENGTH_SPELLINGS: [RegExp, string][] = [
+    [/ee/g, "ii"],
+    [/oo/g, "uu"],
+    [/ei/g, "ay"],
+    [/ai/g, "ay"],
+    [/ou/g, "aw"],
+    [/au/g, "aw"],
+];
+export function lengthForms(normalized: string): string[] {
+    const forms = new Set<string>();
+    let all = normalized;
+    for (const [pattern, replacement] of LENGTH_SPELLINGS) {
+        const one = normalized.replace(pattern, replacement);
+        if (one !== normalized)
+            forms.add(one);
+        all = all.replace(pattern, replacement);
+    }
+    if (all !== normalized)
+        forms.add(all);
+    return [...forms];
+}
+export function longVowelCount(value: string): number {
+    const folded = value.toLowerCase().replace(/ee/g, "ii").replace(/oo/g, "uu");
+    return (folded.match(/aa|ii|uu/g) ?? []).length;
+}
+function shortened(value: string): string {
+    return value.replace(/aa/g, "a").replace(/ii/g, "i").replace(/uu/g, "u");
+}
 function isFullyVowelled(arabic: string): boolean {
     return arabic.split(/\s+/).filter(Boolean).every((word) => {
         const tokens = tokenize(word);
@@ -650,12 +683,27 @@ export function validateAnswer(arabic: string | null | undefined, userAnswer: st
         ...(arabic && isFullyVowelled(arabic) ? [transliterate(arabic)] : []),
     ].map(normalizeAnswer);
     const uniqueExpected = [...new Set(expected.filter(Boolean))];
-    const correct = uniqueExpected.includes(normalizedUser);
-    return {
+    const candidates = [normalizedUser, ...lengthForms(normalizedUser)];
+    const correct = candidates.some((candidate) => uniqueExpected.includes(candidate));
+    const result: ValidationResult = {
         correct,
         normalizedUser,
         normalizedExpected: uniqueExpected,
     };
+    if (!correct && normalizedUser) {
+        const folds: [boolean, boolean][] = [[true, true], [true, false], [false, true], [false, false]];
+        const shortOfLength = folds.some(([spaces, marks]) => {
+            const typed = fold(userAnswer, spaces, marks);
+            const forms = [typed, ...lengthForms(typed)];
+            return [...acceptedAnswers, ...(arabic && isFullyVowelled(arabic) ? [transliterate(arabic)] : [])].some((value) => {
+                const target = fold(value, spaces, marks);
+                return forms.some((form) => shortened(form) === shortened(target) && longVowelCount(form) < longVowelCount(target));
+            });
+        });
+        if (shortOfLength)
+            result.hint = LONG_VOWEL_HINT;
+    }
+    return result;
 }
 export function syllable(consonant: string, vowelMark: string): {
     arabic: string;

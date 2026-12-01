@@ -2,7 +2,7 @@
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { ArabicText, ChoiceButton, FeedbackBanner } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { normalizeAnswer } from "@/lib/transliteration/engine";
+import { normalizeAnswer, validateAnswer } from "@/lib/transliteration/engine";
 export type ExerciseDTO = {
     id: string;
     type: string;
@@ -29,6 +29,9 @@ function shuffle<T>(arr: T[]): T[] {
         [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
+}
+function gradeTyped(exercise: ExerciseDTO, answer: string) {
+    return validateAnswer(exercise.promptArabic, answer, exercise.correctAnswers);
 }
 function isAccepted(answer: string, accepted: string[]) {
     const n = normalizeAnswer(answer);
@@ -302,7 +305,7 @@ function BuildTransliteration({ exercise, onResult, }: {
         const answer = built.join("");
         setRevealed(true);
         onResult({
-            correct: isAccepted(answer, exercise.correctAnswers),
+            correct: gradeTyped(exercise, answer).correct,
             answer,
         });
     };
@@ -331,7 +334,7 @@ function BuildTransliteration({ exercise, onResult, }: {
       {!revealed && (<button type="button" className="btn btn-primary focus-ring" disabled={built.length === 0} onClick={submit}>
           Check
         </button>)}
-      {revealed && (<FeedbackBanner correct={isAccepted(built.join(""), exercise.correctAnswers)} explanation={exercise.explanation ??
+      {revealed && (<FeedbackBanner correct={gradeTyped(exercise, built.join("")).correct} explanation={exercise.explanation ??
                 `Answer: ${exercise.correctAnswers[0]}`}/>)}
     </div>);
 }
@@ -346,7 +349,7 @@ function TypeTransliteration({ exercise, onResult, }: {
             return;
         setRevealed(true);
         onResult({
-            correct: isAccepted(value, exercise.correctAnswers),
+            correct: gradeTyped(exercise, value).correct,
             answer: value,
         });
     }, [revealed, value, exercise, onResult]);
@@ -362,8 +365,16 @@ function TypeTransliteration({ exercise, onResult, }: {
       {!revealed && (<button type="button" className="btn btn-primary focus-ring" disabled={!value.trim()} onClick={submit}>
           Check
         </button>)}
-      {revealed && (<FeedbackBanner correct={isAccepted(value, exercise.correctAnswers)} explanation={exercise.explanation ?? `Expected: ${exercise.correctAnswers[0]}`}/>)}
+      {revealed && (<TypedFeedback exercise={exercise} value={value}/>)}
     </div>);
+}
+function TypedFeedback({ exercise, value, }: {
+    exercise: ExerciseDTO;
+    value: string;
+}) {
+    const result = gradeTyped(exercise, value);
+    const base = exercise.explanation ?? `Expected: ${exercise.correctAnswers[0]}`;
+    return <FeedbackBanner correct={result.correct} explanation={result.hint ? `${result.hint} ${base}` : base}/>;
 }
 function FindMistakeExercise({ exercise, onResult, }: {
     exercise: ExerciseDTO;
