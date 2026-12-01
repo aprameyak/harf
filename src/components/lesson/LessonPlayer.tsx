@@ -23,6 +23,7 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
         perfect: boolean;
         replay?: boolean;
         reviewNote?: string;
+        review?: boolean;
     } | null>(null);
     const [busy, setBusy] = useState(false);
     const [retry, setRetry] = useState(0);
@@ -73,9 +74,12 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
                     xp: res.xp,
                     accuracy: displayAccuracy,
                     perfect: answered > 0 && correctCount === answered,
-                    reviewNote: res.xp > 0 ? undefined : res.answered < res.needed
-                        ? `Answer ${res.needed} different skills in one session to earn review XP. You answered ${res.answered}.`
-                        : "Review XP is limited to a few rewards a day.",
+                    review: true,
+                    reviewNote: res.xp > 0 ? undefined : res.reason === "short"
+                        ? `Review XP needs ${res.needed} different skills answered within an hour. You answered ${res.answered}.`
+                        : res.reason === "daily"
+                            ? "Review XP is limited to a few rewards a day."
+                            : "Review XP was already claimed for these answers.",
                 });
             }
             else {
@@ -106,7 +110,7 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-teal-soft text-teal">
             <Sparkles className="h-8 w-8" aria-hidden/>
           </div>
-          <h1 className="text-2xl font-bold">{finished.replay ? "Practice only" : "Lesson complete"}</h1>
+          <h1 className="text-2xl font-bold">{finished.review ? "Review complete" : finished.replay ? "Practice only" : "Lesson complete"}</h1>
           <p className="mt-2 text-ink-muted">{finished.replay ? `${title} was already completed, so this run does not earn XP.` : title}</p>
           {finished.reviewNote && (<p className="mt-2 text-sm text-ink-muted">{finished.reviewNote}</p>)}
           <div className="mt-6 grid grid-cols-2 gap-3 text-sm">
@@ -121,7 +125,7 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
               </p>
             </div>
           </div>
-          {finished.perfect && (<p className="mt-4 text-sm font-medium text-gold">Perfect lesson!</p>)}
+          {finished.perfect && (<p className="mt-4 text-sm font-medium text-gold">{finished.review ? "Perfect round!" : "Perfect lesson!"}</p>)}
           <div className="mt-8 flex flex-col gap-3">
             <Link href="/learn" className="btn btn-primary focus-ring">
               Continue path

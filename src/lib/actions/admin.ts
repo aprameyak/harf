@@ -1,7 +1,7 @@
 "use server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { claimReviewReward, getReviewConcepts, trackEvent } from "@/lib/learning";
+import { REVIEW_SESSION_SIZE, claimReviewReward, getReviewConcepts, trackEvent } from "@/lib/learning";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { pickDistractors } from "@/lib/review";
@@ -175,7 +175,6 @@ export async function adminToggleLessonPublish(lessonId: string, published: bool
     revalidatePath("/admin");
     revalidatePath("/learn");
 }
-const REVIEW_SESSION_SIZE = 8;
 export async function generateReviewSession() {
     const session = await auth();
     if (!session?.user?.id)
@@ -209,8 +208,8 @@ export async function completeReview() {
     const session = await auth();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
-    const { xp, answered, needed } = await claimReviewReward(session.user.id);
+    const { xp, answered, needed, reason } = await claimReviewReward(session.user.id);
     revalidatePath("/learn");
     revalidatePath("/progress");
-    return { xp, answered, needed };
+    return { xp, answered, needed, reason };
 }

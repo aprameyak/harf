@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppNav } from "@/components/app-nav";
 import { LessonPlayer } from "@/components/lesson/LessonPlayer";
 import type { ExerciseDTO } from "@/components/exercises/ExerciseRenderer";
@@ -10,22 +10,29 @@ export default function ReviewPage() {
     const [exercises, setExercises] = useState<ExerciseDTO[]>([]);
     const [started, setStarted] = useState(false);
     const [conceptCount, setConceptCount] = useState(0);
-    useEffect(() => {
-        void (async () => {
-            try {
-                const res = await generateReviewSession();
-                setExercises(res.exercises.map((e) => ({
-                    ...e,
-                    distractors: e.distractors ?? null,
-                    conceptIds: e.conceptIds,
-                })));
-                setConceptCount(res.conceptCount);
-            }
-            finally {
-                setLoading(false);
-            }
-        })();
+    const [failed, setFailed] = useState(false);
+    const load = useCallback(async () => {
+        setLoading(true);
+        setFailed(false);
+        try {
+            const res = await generateReviewSession();
+            setExercises(res.exercises.map((e) => ({
+                ...e,
+                distractors: e.distractors ?? null,
+                conceptIds: e.conceptIds,
+            })));
+            setConceptCount(res.conceptCount);
+        }
+        catch {
+            setFailed(true);
+        }
+        finally {
+            setLoading(false);
+        }
     }, []);
+    useEffect(() => {
+        void load();
+    }, [load]);
     if (started && exercises.length > 0) {
         return (<LessonPlayer lessonId="review-session" title="Review Weak Skills" exercises={exercises}/>);
     }
@@ -39,7 +46,12 @@ export default function ReviewPage() {
         </p>
 
         <div className="surface mt-8 rounded-3xl p-6">
-          {loading ? (<p className="text-ink-muted">Checking your skills…</p>) : exercises.length === 0 ? (<div className="text-center">
+          {loading ? (<p className="text-ink-muted">Checking your skills…</p>) : failed ? (<div className="text-center">
+              <p className="font-semibold">Could not load your review</p>
+              <button type="button" className="btn btn-primary focus-ring mt-6" onClick={() => void load()}>
+                Try again
+              </button>
+            </div>) : exercises.length === 0 ? (<div className="text-center">
               <p className="font-semibold">You&apos;re caught up</p>
               <p className="mt-2 text-sm text-ink-muted">
                 Complete a few lessons first — review unlocks as you learn.

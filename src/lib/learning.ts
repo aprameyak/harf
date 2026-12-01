@@ -169,16 +169,9 @@ export async function unlockAchievement(userId: string, key: string, db: Prisma.
     });
     if (existing)
         return null;
-    try {
-        await db.userAchievement.create({
-            data: { userId, achievementId: achievement.id },
-        });
-    }
-    catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
-            return null;
-        throw error;
-    }
+    const inserted = await db.$executeRaw`INSERT INTO "UserAchievement" ("id", "userId", "achievementId") VALUES (${crypto.randomUUID()}, ${userId}, ${achievement.id}) ON CONFLICT ("userId", "achievementId") DO NOTHING`;
+    if (inserted === 0)
+        return null;
     await awardXp(userId, achievement.xpReward, db);
     return achievement;
 }
@@ -344,6 +337,7 @@ const playable = {
         { latin: { not: "" } },
     ],
 };
+export const REVIEW_SESSION_SIZE = 8;
 export async function getReviewConcepts(userId: string) {
     const [due, weak] = await Promise.all([
         prisma.reviewQueueItem.findMany({
@@ -374,7 +368,7 @@ export async function getReviewConcepts(userId: string) {
     return concepts;
 }
 export async function getReviewDueCount(userId: string) {
-    return (await getReviewConcepts(userId)).length;
+    return Math.min((await getReviewConcepts(userId)).length, REVIEW_SESSION_SIZE);
 }
 export const REVIEW_MIN_ANSWERS = 5;
 const REVIEW_DAILY_REWARDS = 3;
@@ -417,7 +411,12 @@ export async function claimReviewReward(userId: string) {
         },
     });
     let xp = 0;
-    if (answered >= REVIEW_MIN_ANSWERS && rewardedToday < REVIEW_DAILY_REWARDS) {
+    let reason: "short" | "daily" | "busy" | null = null;
+    if (answered < REVIEW_MIN_ANSWERS)
+        reason = "short";
+    else if (rewardedToday >= REVIEW_DAILY_REWARDS)
+        reason = "daily";
+    if (!reason) {
         const claimed = await prisma.user.updateMany({
             where: { id: userId, lastReviewRewardAt: last },
             data: { lastReviewRewardAt: new Date() },
@@ -426,7 +425,10 @@ export async function claimReviewReward(userId: string) {
             xp = 10;
             await awardXp(userId, xp);
         }
+        else {
+            reason = "busy";
+        }
     }
     await trackEvent("review_completed", userId, { xp, answered, rewarded: xp > 0 });
-    return { xp, answered, needed: REVIEW_MIN_ANSWERS };
+    return { xp, answered, needed: REVIEW_MIN_ANSWERS, reason };
 }
