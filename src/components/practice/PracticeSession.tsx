@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ArabicText, ChoiceButton, FeedbackBanner, ProgressBar } from "@/components/ui";
-import { TOPICS, VOCABULARY, type VocabEntry } from "@/lib/vocabulary";
+import { TOPICS, VOCABULARY, areSimilar, type VocabEntry } from "@/lib/vocabulary";
 import { normalizeAnswer, validateAnswer } from "@/lib/transliteration/engine";
 import { cn } from "@/lib/utils";
 type Mode = "pick" | "reverse" | "type";
@@ -51,10 +51,22 @@ function lengthsFor(pool: VocabEntry[]): number[] {
 function buildQuestions(entries: VocabEntry[], modes: Mode[]): Question[] {
     return shuffle(entries).map((entry) => {
         const mode = modes[Math.floor(Math.random() * modes.length)];
-        const others = VOCABULARY.filter((e) => e.id !== entry.id &&
-            e.kind === entry.kind &&
-            normalizeAnswer(e.latin) !== normalizeAnswer(entry.latin));
-        const wrong = shuffle(others).slice(0, 3);
+        const sounds = new Set([normalizeAnswer(entry.latin)]);
+        const meanings = new Set([normalizeAnswer(entry.meaning)]);
+        const wrong: VocabEntry[] = [];
+        for (const other of shuffle(VOCABULARY)) {
+            if (wrong.length === 3)
+                break;
+            if (other.id === entry.id || other.kind !== entry.kind || areSimilar(entry.id, other.id))
+                continue;
+            const sound = normalizeAnswer(other.latin);
+            const meaning = normalizeAnswer(other.meaning);
+            if (sounds.has(sound) || meanings.has(meaning))
+                continue;
+            sounds.add(sound);
+            meanings.add(meaning);
+            wrong.push(other);
+        }
         const options = mode === "pick"
             ? shuffle([entry, ...wrong]).map((e) => e.meaning)
             : mode === "reverse"
