@@ -172,7 +172,7 @@ const PLANS: Record<string, UnitPlan> = {
     stage: 0,
     lessons: [
       { slug: "hello-and-thanks", title: "Hello and thank you", description: "The first words to say to anyone.", ids: ["marhaban", "shukran", "afwan"] },
-      { slug: "yes-and-no", title: "Yes, no and congratulations", description: "Short replies you will use constantly.", ids: ["naam", "laa", "tafaddal", "mabruuk"] },
+      { slug: "yes-and-no", title: "Yes, no and polite replies", description: "Short replies you will use constantly.", ids: ["naam", "laa", "tafaddal", "mabruuk"] },
       { slug: "salaam", title: "Peace be upon you", description: "The greeting and its reply, plus good morning.", ids: ["salaam-alaykum", "wa-alaykum", "sabah-khayr", "sabah-nuur"] },
       { slug: "evening-and-goodbye", title: "Evening and goodbye", description: "Ways to end a day or a conversation.", ids: ["masaa-khayr", "tusbih", "maa-salaama", "ilaa-liqaa"] },
       { slug: "how-are-you", title: "How are you?", description: "Ask after someone, answer back and welcome a guest.", ids: ["kayfa-haaluka", "ana-bikhayr", "ahlan", "ahlan-wa-sahlan", "shukran-jaziilan"] },
@@ -231,7 +231,7 @@ const PLANS: Record<string, UnitPlan> = {
   verbs: {
     slug: "verbs",
     title: "Verbs",
-    description: "Everyday actions in the past tense.",
+    description: "Everyday actions, mostly in the past tense.",
     stage: 4,
     lessons: [
       { slug: "going-eating-drinking", title: "Going, eating, drinking", description: "Went, ate, drank, sat.", ids: ["dhahaba", "akala", "shariba", "jalasa"] },

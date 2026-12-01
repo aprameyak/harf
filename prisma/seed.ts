@@ -175,7 +175,7 @@ async function main() {
     data: [
       { key: "first_letter", title: "First Letter", description: "Learned your first Arabic letter.", icon: "sparkles", xpReward: 20 },
       { key: "ten_letters", title: "10 Letters Mastered", description: "Mastered 10 Arabic letters.", icon: "award", xpReward: 50 },
-      { key: "alphabet_master", title: "Alphabet Mastered", description: "Mastered the full Arabic alphabet.", icon: "trophy", xpReward: 200 },
+      { key: "alphabet_master", title: "Alphabet Mastered", description: "Mastered 28 Arabic letters.", icon: "trophy", xpReward: 200 },
       { key: "streak_7", title: "7-Day Streak", description: "Practiced 7 days in a row.", icon: "flame", xpReward: 40 },
       { key: "perfect_lesson", title: "Perfect Lesson", description: "Completed a lesson with no mistakes.", icon: "star", xpReward: 30 },
     ],

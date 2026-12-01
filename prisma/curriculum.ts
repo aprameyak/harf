@@ -93,7 +93,7 @@ export const UNITS: UnitDef[] = [
   {
     slug: "letters-ii",
     title: "Letters II",
-    description: "Letter families — same shape, different dots.",
+    description: "Letter families with the same shape and different dots, plus a few letters that stand alone.",
     stage: 2,
     lessons: [
       {
@@ -344,7 +344,7 @@ export const UNITS: UnitDef[] = [
   {
     slug: "long-vowels",
     title: "Long Vowels",
-    description: "ا و ي as long aa, uu, and ii.",
+    description: "ا و ي as long aa, uu and ii, plus the ay and aw sounds.",
     stage: 6,
     lessons: [
       {
@@ -473,7 +473,7 @@ export const UNITS: UnitDef[] = [
   {
     slug: "advanced-marks",
     title: "Advanced Marks",
-    description: "Tanween, taa marbuta, hamza, and the definite article.",
+    description: "Tanween, taa marbuta, hamza, alif maqsura and the definite article.",
     stage: 8,
     lessons: [
       {
@@ -542,7 +542,7 @@ export const UNITS: UnitDef[] = [
         conceptKeys: ["letter:sad", "letter:dad"],
         exercises: [
           { type: "intro", promptArabic: "ص", promptText: "ص is a heavy s. Say it with the back of the tongue raised. We write it as s: صَبَاح is sabaah, morning.", correctAnswers: ["continue"], conceptKeys: ["letter:sad", "letter:sad:isolated"] },
-          { type: "intro", promptArabic: "ض", promptText: "ض is a heavy d, said the same way. It looks like ص with a dot above. We write it as d: تَفَضَّلْ is tafaddal.", correctAnswers: ["continue"], conceptKeys: ["letter:dad", "letter:dad:isolated"] },
+          { type: "intro", promptArabic: "ض", promptText: "ض is a heavy d, said with the back of the tongue raised like ص. It looks like ص with a dot above. We write it as d: تَفَضَّلْ is tafaddal.", correctAnswers: ["continue"], conceptKeys: ["letter:dad", "letter:dad:isolated"] },
           { type: "arabic_to_latin_mc", promptArabic: "ص", correctAnswers: ["s"], distractors: ["sh", "z", "th"], explanation: "ص is a heavy s", conceptKeys: ["letter:sad"] },
           { type: "arabic_to_latin_mc", promptArabic: "ض", correctAnswers: ["d"], distractors: ["t", "z", "dh"], explanation: "ض is a heavy d", conceptKeys: ["letter:dad"] },
           { type: "latin_to_arabic_mc", promptLatin: "heavy s", promptText: "Which letter is the heavy s?", correctAnswers: ["ص"], options: ["ص", "س", "ش", "ز"], conceptKeys: ["letter:sad"] },
@@ -559,8 +559,8 @@ export const UNITS: UnitDef[] = [
         description: "A heavy t and a heavy dh.",
         conceptKeys: ["letter:ta_emphatic", "letter:za_emphatic"],
         exercises: [
-          { type: "intro", promptArabic: "ط", promptText: "ط is a heavy t, said with the tongue pulled back. We write it as t: طَالِب is taalib, student.", correctAnswers: ["continue"], conceptKeys: ["letter:ta_emphatic", "letter:ta_emphatic:isolated"] },
-          { type: "intro", promptArabic: "ظ", promptText: "ظ is a heavy dh, the heavy partner of ذ, and many speakers say it as a heavy z. It looks like ط with a dot above. We write it as dh: ظُهْر is dhuhr, noon.", correctAnswers: ["continue"], conceptKeys: ["letter:za_emphatic", "letter:za_emphatic:isolated"] },
+          { type: "intro", promptArabic: "ط", promptText: "ط is a heavy t, said with the back of the tongue raised. We write it as t: طَالِب is taalib, student.", correctAnswers: ["continue"], conceptKeys: ["letter:ta_emphatic", "letter:ta_emphatic:isolated"] },
+          { type: "intro", promptArabic: "ظ", promptText: "ظ is a heavy dh, said with the back of the tongue raised. It is the heavy partner of ذ, and many speakers say it as a heavy z. It looks like ط with a dot above. We write it as dh: ظُهْر is dhuhr, noon.", correctAnswers: ["continue"], conceptKeys: ["letter:za_emphatic", "letter:za_emphatic:isolated"] },
           { type: "arabic_to_latin_mc", promptArabic: "ط", correctAnswers: ["t"], distractors: ["k", "d", "s"], explanation: "ط is a heavy t", conceptKeys: ["letter:ta_emphatic"] },
           { type: "arabic_to_latin_mc", promptArabic: "ظ", correctAnswers: ["dh", "z"], distractors: ["r", "s", "d"], explanation: "ظ is a heavy dh (some say z)", conceptKeys: ["letter:za_emphatic"] },
           { type: "latin_to_arabic_mc", promptLatin: "heavy t", promptText: "Which letter is the heavy t?", correctAnswers: ["ط"], options: ["ط", "ت", "ث", "ض"], conceptKeys: ["letter:ta_emphatic"] },
