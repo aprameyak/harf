@@ -3,7 +3,13 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { z } from "zod";
-import { allow, clientIp, release, reserve } from "@/lib/rate-limit";
+import { allow, clientIp, fingerprint, release, reserve } from "@/lib/rate-limit";
+const authSecret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET ?? "";
+if (process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PHASE !== "phase-production-build" &&
+    (authSecret.length < 16 || authSecret === "generate-a-long-random-secret")) {
+    throw new Error("AUTH_SECRET must be set to a long random value in production");
+}
 declare module "next-auth" {
     interface User {
         role?: string;
@@ -85,15 +91,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 const ip = clientIp(request.headers);
                 const permitted = ip
                     ? allow(`guest:${ip}`, 20, 60_000)
-                    : allow("guest:all", 600, 60_000);
+                    : allow(`guest:fp:${fingerprint(request.headers)}`, 20, 60_000) && allow("guest:all", 3000, 60_000);
                 if (!permitted)
                     return null;
                 const staleBefore = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
                 await prisma.user.deleteMany({
                     where: {
                         isGuest: true,
-                        createdAt: { lt: staleBefore },
-                        lessonProgress: { none: {} },
+                        updatedAt: { lt: staleBefore },
                     },
                 });
                 const guest = await prisma.user.create({

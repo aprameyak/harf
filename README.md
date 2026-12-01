@@ -22,11 +22,13 @@ The seed prints a local admin login (`admin@harf.app` with a random password, or
 |---------|---------|
 | `npm run dev` | Dev server |
 | `npm run build` | Build |
+| `npm run db:push` | Create or update the database schema |
 | `npm run db:seed` | Seed curriculum |
 | `npm run promote -- email` | Make an existing user an admin |
 | `npm run db:reset` | Wipe + re-seed |
 | `npm run test:engine` | Transliteration tests |
 | `npm run test:vocabulary` | Vocabulary and generated lesson checks |
+| `npm run test:review` | Review grading checks against a seeded database |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | ESLint |
 
@@ -38,7 +40,11 @@ Admin access: sign-ups are always learners. Run `npm run promote -- user@example
 
 Password reset has no email sender configured, so reset links only work in development, where the link is printed to the console and shown on the page. Configure a sender before relying on it elsewhere.
 
-Streaks and daily XP use UTC days. Sign-up, password reset, failed sign-ins and guest sign-in are rate limited in memory per server instance. Client addresses are only read from headers you declare trustworthy: set `TRUST_CLOUDFLARE=1` behind Cloudflare to use `cf-connecting-ip`, or set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the app to use the entry in `X-Forwarded-For` that sits that many places from the right. With neither set there is no client address, so per-IP limits are skipped and only the per-email limits and a high global cap apply. Set `AUTH_SECRET` to a long random value before deploying.
+Streaks and daily XP use UTC days.
+
+Sign-up, password reset, failed sign-ins and guest sign-in are rate limited in memory per server instance. Client addresses are only read from headers you declare trustworthy: set `TRUST_CLOUDFLARE=1` behind Cloudflare to use `cf-connecting-ip`, or set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the app to use the entry in `X-Forwarded-For` that sits that many places from the right. When `TRUSTED_PROXY_HOPS` is blank it defaults to 1 on Vercel, Render, Fly, Railway and Netlify and to 0 elsewhere. With no client address, a production start logs a warning. Login is then limited per email only, and sign-up and guest sign-in are limited per browser fingerprint plus a global cap. Limiter entries expire on their own. If the table of 50,000 keys is ever full, requests with a new key are refused until old entries expire, and existing lockouts are never evicted.
+
+`AUTH_SECRET` must be set to a long random value before deploying. In production the app refuses to start auth with a missing, short or placeholder secret.
 
 Finishing a review session earns XP once per session after answers on at least five different skills, up to three times a day.
 

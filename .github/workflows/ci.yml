@@ -20,6 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run test:engine
       - run: npm run test:vocabulary
+      - run: npm run test:limits
       - run: npm run lint
       - run: npm run typecheck
       - run: npx prisma db push
