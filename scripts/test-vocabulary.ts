@@ -2,6 +2,7 @@ import { VOCABULARY, TOPICS, areSimilar } from "../src/lib/vocabulary";
 import { LETTERS, normalizeAnswer, transliterate, validateAnswer } from "../src/lib/transliteration/engine";
 import { UNITS } from "../prisma/curriculum";
 import { buildCourse } from "../prisma/everyday";
+import { nextMasteryUpdate } from "../src/lib/mastery";
 function fail(message: string): never {
     throw new Error(message);
 }
@@ -104,10 +105,10 @@ for (const { lesson } of scriptLessons) {
 }
 let masteredByLessons = 0;
 for (const letter of LETTERS) {
-    let mastery = 0;
+    let state = { mastery: 0, easeFactor: 2.5, intervalDays: 0, streak: 0 };
     for (let i = 0; i < (letterRefs.get(letter.name) ?? 0); i++)
-        mastery = Math.min(1, mastery + (mastery < 0.3 ? 0.2 : 0.12));
-    if (mastery >= 0.8)
+        state = nextMasteryUpdate({ ...state, correct: true });
+    if (state.mastery >= 0.8)
         masteredByLessons += 1;
 }
 if (masteredByLessons < 28)

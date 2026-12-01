@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
 import { levelFromXp, todayKey } from "@/lib/utils";
+import { nextMasteryUpdate } from "@/lib/mastery";
+import { Prisma } from "@prisma/client";
 export async function trackEvent(event: string, userId: string | null | undefined, payload?: Record<string, unknown>) {
     await prisma.analyticsEvent.create({
         data: {
@@ -8,33 +10,6 @@ export async function trackEvent(event: string, userId: string | null | undefine
             payload: payload ? JSON.stringify(payload) : null,
         },
     });
-}
-export function nextMasteryUpdate(opts: {
-    mastery: number;
-    correct: boolean;
-    easeFactor: number;
-    intervalDays: number;
-    streak: number;
-}) {
-    let { mastery, easeFactor, intervalDays, streak } = opts;
-    const now = new Date();
-    if (opts.correct) {
-        streak += 1;
-        mastery = Math.min(1, mastery + (mastery < 0.3 ? 0.2 : 0.12));
-        easeFactor = Math.min(3.0, easeFactor + 0.05);
-        if (intervalDays < 1)
-            intervalDays = 1;
-        else
-            intervalDays = Math.round(intervalDays * easeFactor * 10) / 10;
-    }
-    else {
-        streak = 0;
-        mastery = Math.max(0, mastery - 0.18);
-        easeFactor = Math.max(1.3, easeFactor - 0.2);
-        intervalDays = 0.25;
-    }
-    const nextReviewAt = new Date(now.getTime() + intervalDays * 24 * 60 * 60 * 1000);
-    return { mastery, easeFactor, intervalDays, streak, nextReviewAt, lastSeenAt: now };
 }
 export async function applyExerciseResult(opts: {
     userId: string;
@@ -150,38 +125,38 @@ export async function applyExerciseResult(opts: {
 export async function awardXp(userId: string, amount: number) {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const today = todayKey();
-    const newDay = user.lastActiveDate !== today;
-    let currentStreak = user.currentStreak;
-    let longestStreak = user.longestStreak;
-    if (newDay) {
+    if (user.lastActiveDate !== today) {
         const yesterday = todayKey(new Date(Date.now() - 86400000));
-        if (user.lastActiveDate === yesterday) {
-            currentStreak += 1;
+        const currentStreak = user.lastActiveDate === yesterday ? user.currentStreak + 1 : 1;
+        const claimed = await prisma.user.updateMany({
+            where: { id: userId, lastActiveDate: user.lastActiveDate },
+            data: {
+                lastActiveDate: today,
+                dailyXpEarned: 0,
+                currentStreak,
+                longestStreak: Math.max(user.longestStreak, currentStreak),
+            },
+        });
+        if (claimed.count === 1 && user.lastActiveDate === yesterday) {
             await trackEvent("streak_extended", userId, { streak: currentStreak });
         }
-        else {
-            currentStreak = 1;
-        }
-        longestStreak = Math.max(longestStreak, currentStreak);
     }
     const updated = await prisma.user.update({
         where: { id: userId },
         data: {
             xp: { increment: amount },
-            dailyXpEarned: newDay ? amount : { increment: amount },
-            currentStreak,
-            longestStreak,
-            lastActiveDate: today,
+            dailyXpEarned: { increment: amount },
         },
     });
     const level = levelFromXp(updated.xp);
-    const result = level === updated.level
-        ? updated
-        : await prisma.user.update({ where: { id: userId }, data: { level } });
-    if (currentStreak >= 7) {
+    await prisma.user.updateMany({
+        where: { id: userId, level: { lt: level } },
+        data: { level },
+    });
+    if (updated.currentStreak >= 7) {
         await unlockAchievement(userId, "streak_7");
     }
-    return result;
+    return prisma.user.findUniqueOrThrow({ where: { id: userId } });
 }
 export async function unlockAchievement(userId: string, key: string) {
     const achievement = await prisma.achievement.findUnique({ where: { key } });
@@ -194,11 +169,29 @@ export async function unlockAchievement(userId: string, key: string) {
     });
     if (existing)
         return null;
-    await prisma.userAchievement.create({
-        data: { userId, achievementId: achievement.id },
-    });
+    try {
+        await prisma.userAchievement.create({
+            data: { userId, achievementId: achievement.id },
+        });
+    }
+    catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
+            return null;
+        throw error;
+    }
     await awardXp(userId, achievement.xpReward);
     return achievement;
+}
+export async function unlockLesson(userId: string, lessonId: string) {
+    await prisma.userLessonProgress.upsert({
+        where: { userId_lessonId: { userId, lessonId } },
+        create: { userId, lessonId, status: "available" },
+        update: {},
+    });
+    await prisma.userLessonProgress.updateMany({
+        where: { userId, lessonId, status: "locked" },
+        data: { status: "available" },
+    });
 }
 export async function completeLesson(opts: {
     userId: string;
@@ -261,19 +254,7 @@ export async function completeLesson(opts: {
     const idx = lessons.findIndex((l) => l.id === lesson.id);
     const next = lessons[idx + 1];
     if (next) {
-        await prisma.userLessonProgress.upsert({
-            where: {
-                userId_lessonId: { userId: opts.userId, lessonId: next.id },
-            },
-            create: {
-                userId: opts.userId,
-                lessonId: next.id,
-                status: "available",
-            },
-            update: {
-                status: "available",
-            },
-        });
+        await unlockLesson(opts.userId, next.id);
     }
     else {
         const nextUnit = await prisma.unit.findFirst({
@@ -286,20 +267,7 @@ export async function completeLesson(opts: {
             include: { lessons: { where: { published: true }, orderBy: { order: "asc" }, take: 1 } },
         });
         if (nextUnit?.lessons[0]) {
-            await prisma.userLessonProgress.upsert({
-                where: {
-                    userId_lessonId: {
-                        userId: opts.userId,
-                        lessonId: nextUnit.lessons[0].id,
-                    },
-                },
-                create: {
-                    userId: opts.userId,
-                    lessonId: nextUnit.lessons[0].id,
-                    status: "available",
-                },
-                update: { status: "available" },
-            });
+            await unlockLesson(opts.userId, nextUnit.lessons[0].id);
         }
     }
     await awardXp(opts.userId, xp);
@@ -367,19 +335,76 @@ export async function assertLessonPlayable(userId: string, lessonId: string) {
     throw new Error("Lesson locked");
 }
 export const WEAK_MASTERY = 0.8;
-export async function getReviewConceptIds(userId: string) {
+const playable = { arabic: { not: null }, latin: { not: null } };
+export async function getReviewConcepts(userId: string) {
     const [due, weak] = await Promise.all([
         prisma.reviewQueueItem.findMany({
-            where: { userId, dueAt: { lte: new Date() } },
-            select: { conceptId: true },
+            where: { userId, dueAt: { lte: new Date() }, concept: playable },
+            include: { concept: true },
+            orderBy: [{ priority: "desc" }, { dueAt: "asc" }],
         }),
         prisma.userConceptMastery.findMany({
-            where: { userId, mastery: { lt: WEAK_MASTERY }, exposures: { gt: 0 } },
-            select: { conceptId: true },
+            where: {
+                userId,
+                mastery: { lt: WEAK_MASTERY },
+                exposures: { gt: 0 },
+                incorrectCount: { gt: 0 },
+                concept: playable,
+            },
+            include: { concept: true },
+            orderBy: { mastery: "asc" },
         }),
     ]);
-    return new Set([...due.map((d) => d.conceptId), ...weak.map((w) => w.conceptId)]);
+    const seen = new Set<string>();
+    const concepts = [];
+    for (const concept of [...due.map((d) => d.concept), ...weak.map((w) => w.concept)]) {
+        if (seen.has(concept.id))
+            continue;
+        seen.add(concept.id);
+        concepts.push(concept);
+    }
+    return concepts;
 }
 export async function getReviewDueCount(userId: string) {
-    return (await getReviewConceptIds(userId)).size;
+    return (await getReviewConcepts(userId)).length;
+}
+const REVIEW_MIN_ANSWERS = 5;
+const REVIEW_DAILY_REWARDS = 3;
+export async function claimReviewReward(userId: string) {
+    const user = await prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { lastReviewRewardAt: true },
+    });
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const last = user.lastReviewRewardAt;
+    const since = last && last > hourAgo ? last : hourAgo;
+    const answered = await prisma.analyticsEvent.count({
+        where: {
+            userId,
+            createdAt: { gt: since },
+            event: { in: ["exercise_answered", "exercise_incorrect"] },
+            payload: { contains: '"review":true' },
+        },
+    });
+    const rewardedToday = await prisma.analyticsEvent.count({
+        where: {
+            userId,
+            event: "review_completed",
+            createdAt: { gte: new Date(`${todayKey()}T00:00:00.000Z`) },
+            payload: { contains: '"rewarded":true' },
+        },
+    });
+    let xp = 0;
+    if (answered >= REVIEW_MIN_ANSWERS && rewardedToday < REVIEW_DAILY_REWARDS) {
+        const claimed = await prisma.user.updateMany({
+            where: { id: userId, lastReviewRewardAt: last },
+            data: { lastReviewRewardAt: new Date() },
+        });
+        if (claimed.count === 1) {
+            xp = 10;
+            await awardXp(userId, xp);
+        }
+    }
+    await trackEvent("review_completed", userId, { xp, answered, rewarded: xp > 0 });
+    return { xp, answered };
 }
