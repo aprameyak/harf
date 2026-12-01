@@ -1,3 +1,4 @@
+import "./seed-guard";
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { LETTERS } from "../src/lib/transliteration/engine";
@@ -63,17 +64,7 @@ async function createExercises(
   }
 }
 
-function guardProduction() {
-  const url = process.env.DATABASE_URL ?? "file:";
-  const production = process.env.NODE_ENV === "production" || !url.startsWith("file:");
-  if (production && process.env.ALLOW_RESEED !== "1") {
-    console.error("Refusing to seed: this deletes all progress and attempts. Set ALLOW_RESEED=1 to run it against this database.");
-    process.exit(1);
-  }
-}
-
 async function main() {
-  guardProduction();
   console.log("Seeding Harf…");
 
   await prisma.analyticsEvent.deleteMany();
@@ -270,7 +261,8 @@ async function main() {
   console.log(`Lessons: ${lessonCount}`);
   console.log(`Exercises: ${exerciseCount}`);
   console.log(`Letters: ${letterRecords.length}`);
-  console.log("Admin login: admin@harf.app / harf1234");
+  if ((process.env.DATABASE_URL ?? "file:").startsWith("file:"))
+    console.log("Admin login: admin@harf.app / harf1234");
 }
 
 main()

@@ -31,7 +31,7 @@ Seed admin (local): `admin@harf.app` / `harf1234`
 
 Postgres: set `DATABASE_URL`, switch `provider` in `prisma/schema.prisma`, then `npm run db:push && ALLOW_RESEED=1 npm run db:seed`.
 
-Seeding deletes all learner progress and attempts, so it refuses to run when `NODE_ENV=production` or `DATABASE_URL` is not a local `file:` database unless `ALLOW_RESEED=1` is set.
+Seeding deletes all learner progress and attempts, so `db:seed` and `db:reset` refuse to run when `NODE_ENV=production` or `DATABASE_URL` is not a local `file:` database unless `ALLOW_RESEED=1` is set. `db:reset` checks before it wipes anything.
 
 Admin access: seeded `admin@harf.app` has `role=admin`, or list emails in `ADMIN_EMAILS`.
 
