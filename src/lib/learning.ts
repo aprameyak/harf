@@ -10,6 +10,21 @@ export async function trackEvent(event: string, userId: string | null | undefine
             payload: payload ? JSON.stringify(payload) : null,
         },
     });
+    pruneOldEvents();
+}
+const DAY_MS = 24 * 60 * 60 * 1000;
+const EVENT_RETENTION_MS = 90 * DAY_MS;
+const pruneState = globalThis as unknown as {
+    __harfEventsPrunedAt?: number;
+};
+function pruneOldEvents() {
+    const now = Date.now();
+    if (pruneState.__harfEventsPrunedAt && now - pruneState.__harfEventsPrunedAt < DAY_MS)
+        return;
+    pruneState.__harfEventsPrunedAt = now;
+    void prisma.analyticsEvent
+        .deleteMany({ where: { createdAt: { lt: new Date(now - EVENT_RETENTION_MS) } } })
+        .catch(() => undefined);
 }
 export async function applyExerciseResult(opts: {
     userId: string;
@@ -192,7 +207,16 @@ export async function completeLesson(opts: {
     accuracy: number;
     perfect: boolean;
 }) {
-    return prisma.$transaction((tx) => completeLessonIn(tx, opts), { maxWait: 15000, timeout: 30000 });
+    for (let attempt = 0;; attempt++) {
+        try {
+            return await prisma.$transaction((tx) => completeLessonIn(tx, opts), { maxWait: 15000, timeout: 30000 });
+        }
+        catch (error) {
+            const retryable = error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P1008" || error.code === "P2028");
+            if (!retryable || attempt >= 1)
+                throw error;
+        }
+    }
 }
 async function completeLessonIn(db: Prisma.TransactionClient, opts: {
     userId: string;

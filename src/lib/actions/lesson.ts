@@ -325,6 +325,10 @@ export async function completeOnboarding(readingLevel: string) {
     revalidatePath("/learn");
     revalidatePath("/onboarding");
 }
+const PASSWORD_TOO_LONG = "Use a password of at most 72 bytes (72 plain characters)";
+function exceedsPasswordBytes(password: unknown): boolean {
+    return typeof password === "string" && new TextEncoder().encode(password).length > 72;
+}
 const credentialsSchema = z.object({
     email: z.string().trim().email().max(254),
     password: z.string().min(6).max(128),
@@ -335,6 +339,8 @@ export async function registerUser(opts: {
     password: string;
     name?: string;
 }): Promise<{ ok: true; id: string; email: string | null } | { ok: false; error: string }> {
+    if (exceedsPasswordBytes(opts.password))
+        return { ok: false, error: PASSWORD_TOO_LONG };
     const parsed = credentialsSchema.safeParse(opts);
     if (!parsed.success)
         return { ok: false, error: "Enter a valid email and a password of at least 6 characters" };
@@ -398,6 +404,8 @@ export async function resetPassword(token: string, password: string): Promise<{ 
     const input = z
         .object({ token: z.string().min(20).max(200), password: z.string().min(6).max(128) })
         .safeParse({ token, password });
+    if (exceedsPasswordBytes(password))
+        return { ok: false, error: PASSWORD_TOO_LONG };
     if (!input.success)
         return { ok: false, error: "Use a password of at least 6 characters" };
     const source = sourceKey(await headers());
