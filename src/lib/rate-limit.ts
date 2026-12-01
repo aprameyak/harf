@@ -165,7 +165,7 @@ export function endAttempt(rawKey: string) {
         waiting.delete(key);
     if (next) {
         clearTimeout(next.timer);
-        next.resolve(inflight.get(key) ?? 0);
+        next.resolve(Math.max(0, (inflight.get(key) ?? 1) - 1));
         return;
     }
     const running = (inflight.get(key) ?? 0) - 1;

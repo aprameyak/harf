@@ -154,7 +154,7 @@ async function queueChecks() {
     const waiters = Array.from({ length: 3 }, () => beginAttempt(parallel, 5, 20, 2000));
     endAttempt(parallel);
     const first = await waiters[0];
-    check(first === 5, "a finished attempt hands its slot to the oldest waiter");
+    check(first === 4, "a finished attempt hands its slot to the oldest waiter, counting only the others");
     for (let i = 0; i < 2; i++)
         endAttempt(parallel);
     await Promise.all(waiters.slice(1));
