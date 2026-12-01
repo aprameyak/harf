@@ -76,7 +76,7 @@ async function gradeReviewAnswer(userId: string, exerciseId: string, answer: str
             where: { userId_conceptId: { userId, conceptId } },
         }),
     ]);
-    if (!due && !(mastery && mastery.mastery < 0.8)) {
+    if (!due && !(mastery && mastery.mastery < 0.8 && mastery.incorrectCount > 0)) {
         throw new Error("Concept not due for review");
     }
     const accepted = [concept.latin];
@@ -226,31 +226,37 @@ export async function startLesson(lessonId: string) {
     if (!session?.user?.id)
         throw new Error("Unauthorized");
     lessonId = z.string().min(1).max(100).parse(lessonId);
-    await assertLessonPlayable(session.user.id, lessonId);
-    const existing = await prisma.userLessonProgress.findUnique({
-        where: {
-            userId_lessonId: { userId: session.user.id, lessonId },
-        },
-        select: { status: true },
+    const userId = session.user.id;
+    await assertLessonPlayable(userId, lessonId);
+    const now = new Date();
+    const opened = await prisma.userLessonProgress.updateMany({
+        where: { userId, lessonId, status: { in: ["available", "locked"] } },
+        data: { status: "in_progress", startedAt: now },
     });
-    if (existing?.status === "completed")
-        return;
-    await prisma.userLessonProgress.upsert({
-        where: {
-            userId_lessonId: { userId: session.user.id, lessonId },
-        },
-        create: {
-            userId: session.user.id,
-            lessonId,
-            status: "in_progress",
-            startedAt: new Date(),
-        },
-        update: {
-            status: "in_progress",
-            startedAt: new Date(),
-        },
-    });
-    await trackEvent("lesson_started", session.user.id, { lessonId });
+    if (opened.count === 0) {
+        const existing = await prisma.userLessonProgress.findUnique({
+            where: { userId_lessonId: { userId, lessonId } },
+            select: { status: true },
+        });
+        if (!existing) {
+            try {
+                await prisma.userLessonProgress.create({
+                    data: { userId, lessonId, status: "in_progress", startedAt: now },
+                });
+            }
+            catch {
+                return;
+            }
+        }
+        else {
+            await prisma.userLessonProgress.updateMany({
+                where: { userId, lessonId, status: "in_progress", startedAt: null },
+                data: { startedAt: now },
+            });
+            return;
+        }
+    }
+    await trackEvent("lesson_started", userId, { lessonId });
 }
 export async function completeOnboarding(readingLevel: string) {
     const session = await auth();
@@ -263,13 +269,6 @@ export async function completeOnboarding(readingLevel: string) {
     });
     if (current.onboardingDone)
         return;
-    await prisma.user.update({
-        where: { id: session.user.id },
-        data: {
-            onboardingDone: true,
-            readingLevel: level,
-        },
-    });
     await ensurePathUnlocked(session.user.id);
     if (level === "some" || level === "slow") {
         const lessons = await prisma.lesson.findMany({
@@ -316,6 +315,10 @@ export async function completeOnboarding(readingLevel: string) {
             }
         }
     }
+    await prisma.user.updateMany({
+        where: { id: session.user.id, onboardingDone: false },
+        data: { onboardingDone: true, readingLevel: level },
+    });
     revalidatePath("/learn");
     revalidatePath("/onboarding");
 }
@@ -330,7 +333,7 @@ export async function registerUser(opts: {
     name?: string;
 }) {
     const parsed = credentialsSchema.parse(opts);
-    if (!allow(`register:${clientIp(await headers())}`, 5, 60 * 60_000))
+    if (!allow(`register:${clientIp(await headers())}`, 20, 60 * 60_000))
         throw new Error("Too many attempts. Try again later.");
     const { hash } = await import("bcryptjs");
     const email = parsed.email.toLowerCase().trim();
@@ -354,7 +357,7 @@ export async function requestPasswordReset(email: string) {
     if (!parsed.success)
         return { ok: true };
     const normalized = parsed.data.toLowerCase().trim();
-    if (!allow(`reset:${clientIp(await headers())}`, 5, 60 * 60_000) ||
+    if (!allow(`reset:${clientIp(await headers())}`, 10, 60 * 60_000) ||
         !allow(`reset:${normalized}`, 3, 60 * 60_000))
         return { ok: true };
     const user = await prisma.user.findUnique({
