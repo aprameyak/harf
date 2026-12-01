@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AppNav } from "@/components/app-nav";
 import { ensurePathUnlocked, getReviewDueCount } from "@/lib/learning";
 import { Check, Lock, Play, Flame, Zap } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, activeStreak, dailyXpToday } from "@/lib/utils";
 export default async function LearnPage() {
     const session = await auth();
     if (!session?.user?.id)
@@ -86,7 +86,7 @@ export default async function LearnPage() {
           <div className="flex items-center gap-2 text-sm">
             <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 font-semibold text-orange-700">
               <Flame className="h-3.5 w-3.5" aria-hidden/>
-              {user.currentStreak}
+              {activeStreak(user)}
               <span className="sr-only">day streak</span>
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-teal-soft px-2.5 py-1 font-semibold text-teal-deep">
@@ -179,7 +179,7 @@ export default async function LearnPage() {
         </ol>
 
         <div className="mt-8 rounded-2xl bg-white/50 p-4 text-center text-xs text-ink-muted">
-          Daily goal: {user.dailyXpEarned}/{user.dailyGoalXp} XP · Level{" "}
+          Daily goal: {dailyXpToday(user)}/{user.dailyGoalXp} XP · Level{" "}
           {user.level}
         </div>
       </main>

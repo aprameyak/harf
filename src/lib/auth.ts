@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { z } from "zod";
+import { allow, clientIp } from "@/lib/rate-limit";
 declare module "next-auth" {
     interface User {
         role?: string;
@@ -28,7 +29,7 @@ declare module "@auth/core/jwt" {
 }
 export const { handlers, auth, signIn, signOut } = NextAuth({
     trustHost: true,
-    session: { strategy: "jwt" },
+    session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
     pages: {
         signIn: "/login",
     },
@@ -40,11 +41,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 email: { label: "Email", type: "email" },
                 password: { label: "Password", type: "password" },
             },
-            async authorize(credentials) {
+            async authorize(credentials, request) {
+                const ip = clientIp(request.headers);
                 const parsed = z
                     .object({ email: z.string().email(), password: z.string().min(6) })
                     .safeParse(credentials);
                 if (!parsed.success)
+                    return null;
+                if (!allow(`login:${ip}`, 20, 15 * 60_000) ||
+                    !allow(`login:${parsed.data.email.toLowerCase()}`, 8, 15 * 60_000))
                     return null;
                 const user = await prisma.user.findUnique({
                     where: { email: parsed.data.email.toLowerCase() },
@@ -67,7 +72,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             id: "guest",
             name: "Guest",
             credentials: {},
-            async authorize() {
+            async authorize(_credentials, request) {
+                if (!allow(`guest:${clientIp(request.headers)}`, 5, 60_000))
+                    return null;
                 const recentGuests = await prisma.user.count({
                     where: {
                         isGuest: true,
@@ -76,7 +83,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 });
                 if (recentGuests >= 30)
                     return null;
-                const staleBefore = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+                const staleBefore = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
                 await prisma.user.deleteMany({
                     where: {
                         isGuest: true,

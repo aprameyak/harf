@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
 import { ThemePicker } from "@/components/theme-picker";
 import { ProgressBar } from "@/components/ui";
-import { masteryLabel, cn } from "@/lib/utils";
+import { masteryLabel, cn, activeStreak } from "@/lib/utils";
+import { WEAK_MASTERY, getReviewDueCount } from "@/lib/learning";
 import Link from "next/link";
 import { Flame, Trophy, Target, Zap } from "lucide-react";
 const KIND_LABELS: Record<string, string> = {
@@ -94,12 +95,10 @@ export default async function ProgressPage({ searchParams, }: {
         total: m.correctCount + m.incorrectCount,
         accuracy: m.correctCount / Math.max(1, m.correctCount + m.incorrectCount),
     }))
-        .filter((m) => m.total >= 2 && m.incorrect > 0 && m.accuracy < 0.8 && m.mastery < 0.8)
+        .filter((m) => m.incorrect > 0 && m.mastery < WEAK_MASTERY)
         .sort((a, b) => a.accuracy - b.accuracy || b.incorrect - a.incorrect)
         .slice(0, 5);
-    const reviewDue = await prisma.reviewQueueItem.count({
-        where: { userId: user.id, dueAt: { lte: new Date() } },
-    });
+    const reviewDue = await getReviewDueCount(user.id);
     return (<div className="min-h-[100dvh] pb-24 sm:pb-10">
       <AppNav active="progress"/>
       <main className="mx-auto max-w-lg px-4 pt-6">
@@ -109,7 +108,7 @@ export default async function ProgressPage({ searchParams, }: {
         </p>
 
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat icon={<Flame className="h-4 w-4"/>} label="Streak" value={`${user.currentStreak}d`}/>
+          <Stat icon={<Flame className="h-4 w-4"/>} label="Streak" value={`${activeStreak(user)}d`}/>
           <Stat icon={<Zap className="h-4 w-4"/>} label="XP" value={`${user.xp}`}/>
           <Stat icon={<Trophy className="h-4 w-4"/>} label="Level" value={`${user.level}`}/>
           <Stat icon={<Target className="h-4 w-4"/>} label="Accuracy" value={`${Math.round(accuracy * 100)}%`}/>

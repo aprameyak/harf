@@ -11,11 +11,7 @@ export default async function AdminPage() {
     const user = await prisma.user.findUniqueOrThrow({
         where: { id: session.user.id },
     });
-    const adminEmails = (process.env.ADMIN_EMAILS ?? "")
-        .split(",")
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean);
-    if (user.role !== "admin" && !adminEmails.includes(user.email ?? "")) {
+    if (user.role !== "admin") {
         redirect("/learn");
     }
     const course = await prisma.course.findFirst({

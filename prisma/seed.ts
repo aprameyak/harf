@@ -1,6 +1,7 @@
 import "./seed-guard";
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import { LETTERS } from "../src/lib/transliteration/engine";
 import { UNITS as SCRIPT_UNITS } from "./curriculum";
 import { buildCourse } from "./everyday";
@@ -242,27 +243,31 @@ async function main() {
     }
   }
 
-  const passwordHash = await hash("harf1234", 10);
-  await prisma.user.upsert({
-    where: { email: "admin@harf.app" },
-    update: { passwordHash, role: "admin", onboardingDone: true },
-    create: {
-      email: "admin@harf.app",
-      name: "Admin",
-      passwordHash,
-      role: "admin",
-      onboardingDone: true,
-      readingLevel: "none",
-    },
-  });
+  const local = (process.env.DATABASE_URL ?? "file:").startsWith("file:");
+  const adminPassword = process.env.ADMIN_PASSWORD || randomBytes(9).toString("base64url");
+  if (local) {
+    const passwordHash = await hash(adminPassword, 10);
+    await prisma.user.upsert({
+      where: { email: "admin@harf.app" },
+      update: { passwordHash, role: "admin", onboardingDone: true },
+      create: {
+        email: "admin@harf.app",
+        name: "Admin",
+        passwordHash,
+        role: "admin",
+        onboardingDone: true,
+        readingLevel: "none",
+      },
+    });
+  }
 
   console.log("Seed complete.");
   console.log(`Units: ${UNITS.length}`);
   console.log(`Lessons: ${lessonCount}`);
   console.log(`Exercises: ${exerciseCount}`);
   console.log(`Letters: ${letterRecords.length}`);
-  if ((process.env.DATABASE_URL ?? "file:").startsWith("file:"))
-    console.log("Admin login: admin@harf.app / harf1234");
+  if (local)
+    console.log(`Admin login: admin@harf.app / ${adminPassword}`);
 }
 
 main()

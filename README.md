@@ -16,13 +16,14 @@ npm run dev
 
 http://localhost:3000
 
-Seed admin (local): `admin@harf.app` / `harf1234`
+The seed prints a local admin login (`admin@harf.app` with a random password, or `ADMIN_PASSWORD` if set). It creates that account only on a local `file:` database.
 
 | Command | Purpose |
 |---------|---------|
 | `npm run dev` | Dev server |
 | `npm run build` | Build |
 | `npm run db:seed` | Seed curriculum |
+| `npm run promote -- email` | Make an existing user an admin |
 | `npm run db:reset` | Wipe + re-seed |
 | `npm run test:engine` | Transliteration tests |
 | `npm run test:vocabulary` | Vocabulary and generated lesson checks |
@@ -33,7 +34,11 @@ Postgres: set `DATABASE_URL`, switch `provider` in `prisma/schema.prisma`, then 
 
 Seeding deletes all learner progress and attempts, so `db:seed` and `db:reset` refuse to run when `NODE_ENV=production` or `DATABASE_URL` is not a local `file:` database unless `ALLOW_RESEED=1` is set. `db:reset` checks before it wipes anything.
 
-Admin access: seeded `admin@harf.app` has `role=admin`, or list emails in `ADMIN_EMAILS`.
+Admin access: sign-ups are always learners. Run `npm run promote -- user@example.com` to make an existing account an admin.
+
+Password reset has no email sender configured, so reset links only work in development, where the link is printed to the console and shown on the page. Configure a sender before relying on it elsewhere.
+
+Streaks and daily XP use UTC days. Sign-up, password reset, sign-in and guest sign-in are rate limited in memory per server instance.
 
 ## License
 

@@ -24,6 +24,8 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
         replay?: boolean;
     } | null>(null);
     const [busy, setBusy] = useState(false);
+    const [retry, setRetry] = useState(0);
+    const [error, setError] = useState<string | null>(null);
     const exercise = exercises[index];
     const progress = exercises.length ? (index + (waiting ? 1 : 0)) / exercises.length : 0;
     const onResult = useCallback(async (result: {
@@ -33,18 +35,21 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
         if (!exercise || waiting)
             return;
         setWaiting(true);
-        setAnswered((a) => a + 1);
+        setError(null);
         try {
             const graded = await submitExerciseAnswer({
                 exerciseId: exercise.id,
                 answer: result.answer,
             });
+            setAnswered((a) => a + 1);
             setLastCorrect(graded.correct);
             if (graded.correct)
                 setCorrectCount((c) => c + 1);
         }
         catch {
-            setLastCorrect(false);
+            setError("Could not save your answer. Check your connection and try again.");
+            setWaiting(false);
+            setRetry((r) => r + 1);
         }
     }, [exercise, waiting]);
     const continueLesson = async () => {
@@ -57,6 +62,7 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
             return;
         }
         setBusy(true);
+        setError(null);
         const displayAccuracy = answered === 0 ? 0 : correctCount / answered;
         const isReview = lessonId === "review-session";
         try {
@@ -79,7 +85,7 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
             }
         }
         catch {
-            setFinished({ xp: 0, accuracy: displayAccuracy, perfect: false });
+            setError("Could not save the lesson. Try again.");
         }
         finally {
             setBusy(false);
@@ -142,11 +148,13 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
 
       <div className="flex-1">
         <AnimatePresence mode="wait">
-          <motion.div key={exercise.id} initial={reduceMotion ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={reduceMotion ? undefined : { opacity: 0, x: -16 }} transition={{ duration: 0.2 }} className="surface rounded-3xl p-5 sm:p-7">
+          <motion.div key={`${exercise.id}-${retry}`} initial={reduceMotion ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={reduceMotion ? undefined : { opacity: 0, x: -16 }} transition={{ duration: 0.2 }} className="surface rounded-3xl p-5 sm:p-7">
             <ExerciseRenderer exercise={exercise} onResult={onResult}/>
           </motion.div>
         </AnimatePresence>
       </div>
+
+      {error && (<p role="alert" className="mt-4 text-center text-sm font-medium text-error">{error}</p>)}
 
       {waiting && (<div className="mt-6">
           <button type="button" className="btn btn-primary focus-ring w-full" onClick={continueLesson} disabled={busy}>
@@ -156,7 +164,9 @@ export function LessonPlayer({ lessonId, title, exercises, }: {
                     : "Got it — continue"
                 : busy
                     ? "Saving…"
-                    : "Finish lesson"}
+                    : error
+                        ? "Try again"
+                        : "Finish lesson"}
           </button>
         </div>)}
     </div>);

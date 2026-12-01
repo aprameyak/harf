@@ -5,6 +5,8 @@ import { applyExerciseResult, completeLesson, trackEvent, ensurePathUnlocked, as
 import { normalizeAnswer, validateAnswer } from "@/lib/transliteration/engine";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { headers } from "next/headers";
+import { allow, clientIp } from "@/lib/rate-limit";
 function parseJsonArray(value: string | null | undefined): string[] {
     if (!value)
         return [];
@@ -136,11 +138,11 @@ async function accuracyFromAttempts(userId: string, lessonId: string) {
         }),
         prisma.exercise.findMany({
             where: { lessonId },
-            select: { id: true },
+            select: { id: true, type: true },
         }),
     ]);
     if (exercises.length === 0)
-        return { accuracy: 0, perfect: false };
+        throw new Error("Lesson has no exercises");
     const since = progress?.startedAt ?? new Date(0);
     const attempts = await prisma.exerciseAttempt.findMany({
         where: {
@@ -156,15 +158,14 @@ async function accuracyFromAttempts(userId: string, lessonId: string) {
         if (!latest.has(attempt.exerciseId))
             latest.set(attempt.exerciseId, attempt.correct);
     }
-    if (latest.size === 0)
-        return { accuracy: 0, perfect: false };
-    let correctCount = 0;
-    for (const ok of latest.values()) {
-        if (ok)
-            correctCount += 1;
-    }
-    const accuracy = correctCount / latest.size;
-    const perfect = latest.size >= exercises.length && correctCount === exercises.length;
+    if (latest.size < exercises.length)
+        throw new Error("Lesson not finished");
+    const scored = exercises.filter((e) => e.type !== "intro");
+    if (scored.length === 0)
+        return { accuracy: 1, perfect: true };
+    const correctCount = scored.filter((e) => latest.get(e.id)).length;
+    const accuracy = correctCount / scored.length;
+    const perfect = correctCount === scored.length;
     return { accuracy, perfect };
 }
 export async function submitExerciseAnswer(opts: {
@@ -252,6 +253,12 @@ export async function completeOnboarding(readingLevel: string) {
     if (!session?.user?.id)
         throw new Error("Unauthorized");
     const level = z.enum(["none", "some", "slow"]).parse(readingLevel);
+    const current = await prisma.user.findUniqueOrThrow({
+        where: { id: session.user.id },
+        select: { onboardingDone: true },
+    });
+    if (current.onboardingDone)
+        return;
     await prisma.user.update({
         where: { id: session.user.id },
         data: {
@@ -319,6 +326,8 @@ export async function registerUser(opts: {
     name?: string;
 }) {
     const parsed = credentialsSchema.parse(opts);
+    if (!allow(`register:${clientIp(await headers())}`, 5, 60 * 60_000))
+        throw new Error("Too many attempts. Try again later.");
     const { hash } = await import("bcryptjs");
     const email = parsed.email.toLowerCase().trim();
     const existing = await prisma.user.findUnique({ where: { email } });
@@ -341,6 +350,9 @@ export async function requestPasswordReset(email: string) {
     if (!parsed.success)
         return { ok: true };
     const normalized = parsed.data.toLowerCase().trim();
+    if (!allow(`reset:${clientIp(await headers())}`, 5, 60 * 60_000) ||
+        !allow(`reset:${normalized}`, 3, 60 * 60_000))
+        return { ok: true };
     const user = await prisma.user.findUnique({
         where: { email: normalized },
     });

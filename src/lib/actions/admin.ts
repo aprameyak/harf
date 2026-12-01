@@ -1,7 +1,7 @@
 "use server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { awardXp, trackEvent } from "@/lib/learning";
+import { WEAK_MASTERY, awardXp, trackEvent } from "@/lib/learning";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 async function requireAdmin() {
@@ -11,11 +11,7 @@ async function requireAdmin() {
     const user = await prisma.user.findUniqueOrThrow({
         where: { id: session.user.id },
     });
-    const adminEmails = (process.env.ADMIN_EMAILS ?? "")
-        .split(",")
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean);
-    if (user.role !== "admin" && !adminEmails.includes(user.email ?? "")) {
+    if (user.role !== "admin") {
         throw new Error("Forbidden");
     }
     return user;
@@ -159,7 +155,7 @@ export async function generateReviewSession() {
     const concepts = due.map((d) => d.concept);
     if (concepts.length < 6) {
         const weak = await prisma.userConceptMastery.findMany({
-            where: { userId: session.user.id, mastery: { lt: 0.8 } },
+            where: { userId: session.user.id, mastery: { lt: WEAK_MASTERY }, exposures: { gt: 0 } },
             include: { concept: true },
             orderBy: { mastery: "asc" },
             take: 8,
@@ -198,11 +194,17 @@ export async function completeReview() {
     const session = await auth();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
-    const since = new Date(Date.now() - 60 * 60 * 1000);
+    const lastCompleted = await prisma.analyticsEvent.findFirst({
+        where: { userId: session.user.id, event: "review_completed" },
+        orderBy: { createdAt: "desc" },
+        select: { createdAt: true },
+    });
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const since = lastCompleted && lastCompleted.createdAt > hourAgo ? lastCompleted.createdAt : hourAgo;
     const answered = await prisma.analyticsEvent.count({
         where: {
             userId: session.user.id,
-            createdAt: { gte: since },
+            createdAt: { gt: since },
             event: { in: ["exercise_answered", "exercise_incorrect"] },
             payload: { contains: '"review":true' },
         },

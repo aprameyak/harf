@@ -28,3 +28,19 @@ export function masteryLabel(score: number): "not_learned" | "learning" | "stron
         return "strong";
     return "mastered";
 }
+export function activeStreak(user: {
+    currentStreak: number;
+    lastActiveDate: string | null;
+}): number {
+    if (!user.lastActiveDate)
+        return 0;
+    const today = todayKey();
+    const yesterday = todayKey(new Date(Date.now() - 86400000));
+    return user.lastActiveDate === today || user.lastActiveDate === yesterday ? user.currentStreak : 0;
+}
+export function dailyXpToday(user: {
+    dailyXpEarned: number;
+    lastActiveDate: string | null;
+}): number {
+    return user.lastActiveDate === todayKey() ? user.dailyXpEarned : 0;
+}
