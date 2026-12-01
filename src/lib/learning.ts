@@ -150,10 +150,10 @@ export async function applyExerciseResult(opts: {
 export async function awardXp(userId: string, amount: number) {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const today = todayKey();
-    let dailyXpEarned = user.dailyXpEarned;
+    const newDay = user.lastActiveDate !== today;
     let currentStreak = user.currentStreak;
     let longestStreak = user.longestStreak;
-    if (user.lastActiveDate !== today) {
+    if (newDay) {
         const yesterday = todayKey(new Date(Date.now() - 86400000));
         if (user.lastActiveDate === yesterday) {
             currentStreak += 1;
@@ -162,27 +162,26 @@ export async function awardXp(userId: string, amount: number) {
         else {
             currentStreak = 1;
         }
-        dailyXpEarned = 0;
         longestStreak = Math.max(longestStreak, currentStreak);
     }
-    dailyXpEarned += amount;
-    const xp = user.xp + amount;
-    const level = levelFromXp(xp);
     const updated = await prisma.user.update({
         where: { id: userId },
         data: {
-            xp,
-            level,
-            dailyXpEarned,
+            xp: { increment: amount },
+            dailyXpEarned: newDay ? amount : { increment: amount },
             currentStreak,
             longestStreak,
             lastActiveDate: today,
         },
     });
+    const level = levelFromXp(updated.xp);
+    const result = level === updated.level
+        ? updated
+        : await prisma.user.update({ where: { id: userId }, data: { level } });
     if (currentStreak >= 7) {
         await unlockAchievement(userId, "streak_7");
     }
-    return updated;
+    return result;
 }
 export async function unlockAchievement(userId: string, key: string) {
     const achievement = await prisma.achievement.findUnique({ where: { key } });

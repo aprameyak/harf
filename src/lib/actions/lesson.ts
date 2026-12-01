@@ -175,8 +175,10 @@ export async function submitExerciseAnswer(opts: {
     const session = await auth();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
-    if (typeof opts.answer !== "string")
-        throw new Error("Invalid answer");
+    const input = z
+        .object({ exerciseId: z.string().min(1).max(100), answer: z.string().max(2000) })
+        .parse(opts);
+    opts = input;
     if (opts.exerciseId.startsWith("review-")) {
         return gradeReviewAnswer(session.user.id, opts.exerciseId, opts.answer);
     }
@@ -206,6 +208,7 @@ export async function finishLesson(opts: {
     const session = await auth();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
+    opts = z.object({ lessonId: z.string().min(1).max(100) }).parse(opts);
     await assertLessonPlayable(session.user.id, opts.lessonId);
     const { accuracy, perfect } = await accuracyFromAttempts(session.user.id, opts.lessonId);
     const result = await completeLesson({
@@ -222,6 +225,7 @@ export async function startLesson(lessonId: string) {
     const session = await auth();
     if (!session?.user?.id)
         throw new Error("Unauthorized");
+    lessonId = z.string().min(1).max(100).parse(lessonId);
     await assertLessonPlayable(session.user.id, lessonId);
     const existing = await prisma.userLessonProgress.findUnique({
         where: {
