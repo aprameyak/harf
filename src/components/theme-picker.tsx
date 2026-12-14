@@ -39,7 +39,7 @@ export function ThemePicker() {
         choose(THEMES[i].id);
     }
     return (<div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Theme">
-      {THEMES.map((t, index) => (<button key={t.id} type="button" role="radio" aria-checked={theme === t.id} aria-label={t.label} ref={(el) => { refs.current[index] = el; }} onClick={() => choose(t.id)} onKeyDown={(e) => onKeyDown(e, index)} className={cn("focus-ring flex items-center gap-2 rounded-2xl border bg-white px-3 py-2 text-sm font-medium transition", theme === t.id ? "border-teal text-teal-deep" : "border-black/10 text-ink-muted hover:text-ink")}>
+      {THEMES.map((t, index) => (<button key={t.id} type="button" role="radio" aria-checked={theme === t.id} aria-label={`Switch to ${t.label} theme`} ref={(el) => { refs.current[index] = el; }} onClick={() => choose(t.id)} onKeyDown={(e) => onKeyDown(e, index)} className={cn("focus-ring flex items-center gap-2 rounded-2xl border bg-white px-3 py-2 text-sm font-medium transition", theme === t.id ? "border-teal text-teal-deep" : "border-black/10 text-ink-muted hover:text-ink")}>
           <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full text-white" style={{ background: t.swatch }}>
             {theme === t.id && <Check className="h-3 w-3" aria-hidden/>}
           </span>
