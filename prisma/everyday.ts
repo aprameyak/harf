@@ -216,8 +216,8 @@ const PLANS: Record<string, UnitPlan> = {
       { slug: "breakfast", title: "Breakfast", description: "Bread, milk, coffee and tea.", ids: ["khubz", "haliib", "qahwa", "shaay"] },
       { slug: "drinks-and-basics", title: "Drinks and basics", description: "Water, juice, sugar, salt and food.", ids: ["maa", "asiir", "sukkar", "milh", "taam"] },
       { slug: "main-dishes", title: "Main dishes", description: "Meat, fish, chicken and rice.", ids: ["lahm", "samak", "dajaaj", "aruzz"] },
-      { slug: "pantry", title: "Pantry", description: "Eggs, cheese, honey and oil.", ids: ["bayd", "jubn", "asal", "zayt"] },
-      { slug: "fruit", title: "Fruit", description: "Apple, banana, orange and dates.", ids: ["tuffaah", "mawz", "burtuqaal", "tamr", "faakiha"] },
+      { slug: "pantry", title: "Pantry", description: "Eggs, cheese, butter, honey and oil.", ids: ["bayd", "jubn", "zubda", "asal", "zayt"] },
+      { slug: "fruit", title: "Fruit", description: "Apple, banana, orange, dates, grapes and lemon.", ids: ["tuffaah", "mawz", "burtuqaal", "tamr", "inab", "laymuun", "faakiha"] },
     ],
   },
   questions: {
